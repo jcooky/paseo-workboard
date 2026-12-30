@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRpc, type WorkspaceRef } from "@getpaseo/plugin/client";
+import { useRpc, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { Icon, copyText } from "@getpaseo/plugin/client/ui";
 import { boardRpc } from "../shared/rpc";
 import type { Action, Result, Stamp, Signal, Draft } from "../shared/protocol";
 import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
+import { JournalView, type Tab } from "./journal";
+import { buildLabel } from "../shared/protocol";
 import { Page } from "./frame";
 
 type Mode = "view" | "targets" | "legacy" | "edit" | "history" | "project";
@@ -90,7 +92,7 @@ function History({
   return (
     <>
       <Top
-        title={choice ? "변경 비교" : "수정 이력"}
+        title={choice ? "변경 비교" : "수정 이력 / " + buildLabel}
         back={
           choice
             ? () => {
@@ -117,7 +119,7 @@ function History({
               choice.version !== head && (
                 <Button
                   icon="History"
-                  text={confirm ? "새 버전으로 복원 확인" : "v" + choice.version + " 복원"}
+                  text={confirm ? "새 버전으로 복원 확인" : "문서 #" + choice.version + " 복원"}
                   disabled={restore.isPending}
                   action={() => (confirm ? restore.mutate(choice.version) : ask(true))}
                 />
@@ -164,14 +166,14 @@ function History({
                 style={{ borderBottomWidth: 1, borderColor: c.border, gap: 4, paddingVertical: 8 }}
               >
                 <Label strong>
-                  v{v.version} {v.target ? "#" + v.target : "전체"} {v.reason}
+                  문서 #{v.version} {v.target ? "#" + v.target : "전체"} {v.reason}
                 </Label>
                 <Label small muted>
                   {v.author}
                 </Label>
                 <Label small muted>
                   {stamp(v.at)}
-                  {v.base !== v.parent ? " / v" + v.base + "에서 병합" : ""}
+                  {v.base !== v.parent ? " / 문서 #" + v.base + "에서 병합" : ""}
                 </Label>
               </Pressable>
             ))}
@@ -232,7 +234,7 @@ function Project({
         {info.data && (
           <>
             <Label small>
-              보드 v{info.data.version} / {info.data.file ? "기존 파일 있음" : "파일 없음"}
+              문서 #{info.data.version} / {info.data.file ? "기존 파일 있음" : "파일 없음"}
             </Label>
             <Button
               icon={history ? "SquareCheck" : "Square"}
@@ -247,7 +249,8 @@ function Project({
               <Hint text="history.jsonl에 과거 내용과 작성자 ID가 포함됩니다. 전체 이력 가져오기는 빈 보드에서만 가능합니다." />
             )}
             <Label small muted>
-              실시간 수치와 충돌 초안은 로컬에 남습니다. 가져온 HTML의 스크립트가 격리된 화면에서 실행됩니다.
+              대화 흐름, 실험 기록, 실시간 수치와 충돌 초안은 내보내지 않습니다. 가져온 HTML의 스크립트가 격리된
+              화면에서 실행됩니다.
             </Label>
             {choice ? (
               <>
@@ -297,18 +300,21 @@ export function Document({
   title,
   spaces,
   legacy,
+  openAgent,
 }: {
   reference: WorkspaceRef;
   title: string;
   spaces?: () => void;
   legacy: React.ReactNode;
+  openAgent?: (ref: AgentRef) => void;
 }) {
   const { colors: c } = useTheme();
   const rpc = useRpc(boardRpc);
   const call: Api = async (action) =>
     JSON.parse(await rpc({ workspaceId: reference.id, request: JSON.stringify(action) }));
   const cache = useQueryClient();
-  const key = ["workboard-v2", reference.key];
+  const key = ["workboard-doc", reference.key];
+  const [tab, select] = useState<Tab>("log");
   const [mode, setMode] = useState<Mode>("view");
   const [draft, setDraft] = useState("");
   const [base, setBase] = useState(0);
@@ -348,6 +354,7 @@ export function Document({
     setMode("edit");
   };
   function back() {
+    if (mode === "edit") select("board");
     setMode("view");
     save.reset();
     void refresh();
@@ -370,7 +377,8 @@ export function Document({
         <Top title="편집 영역" back={back} />
         <ScrollView contentContainerStyle={{ gap: 12, padding: 12 }}>
           <Label small muted>
-            요청을 복사해 담당 에이전트에게 전달하세요. 형제 요소에 서로 다른 ID를 주면 동시에 편집할 수 있습니다.
+            ID는 협업을 위한 표시입니다. 누구나 다른 영역을 도울 수 있습니다. 함께 바꿀 HTML, style, script에는 각각
+            ID를 붙이세요.
           </Label>
           {!doc.data?.ids?.length && <Label>HTML에 명시적인 닫는 태그와 고유한 id를 추가하세요.</Label>}
           {doc.data?.ids?.map((id) => (
@@ -387,7 +395,7 @@ export function Document({
                     await copyText(
                       "Workboard에서 #" +
                         id +
-                        " 요소만 맡아 주세요. 최신 버전을 읽고 workboard_patch로 내부 HTML을 수정하세요. 충돌하면 두 변경을 보존하고 필요하면 독립된 ID를 제안하세요.",
+                        " 중심으로 도와주세요. 최신 문서를 읽고 관련 영역도 필요하면 함께 수정하세요. 단일 변경은 workboard_patch, 관련 HTML, CSS, JS 변경은 workboard_patch_many로 묶어 주세요. 충돌하면 두 변경을 보존하고 필요하면 독립된 ID를 제안하세요.",
                     );
                     note("#" + id + " 요청을 복사했습니다.");
                   } catch (e) {
@@ -426,7 +434,7 @@ export function Document({
   if (mode === "edit")
     return (
       <>
-        <Top title={(target ? "#" + target : "편집") + " v" + base} back={back}>
+        <Top title={(target ? "#" + target : "편집") + " #" + base} back={back}>
           <Button
             icon={preview ? "Code" : "Eye"}
             name={preview ? "소스" : "미리보기"}
@@ -515,7 +523,7 @@ export function Document({
           disabled={state.isPending || !!state.error || (!!head && !doc.data)}
           action={() => start(doc.data?.html ?? stub)}
         />
-        <Button icon="History" text={"v" + head} name="수정 이력" action={() => setMode("history")} />
+        <Button icon="History" text={"#" + head} name="수정 이력" action={() => setMode("history")} />
         <Button icon="GitBranch" name="프로젝트 파일" action={() => setMode("project")} />
       </View>
       {(state.error || doc.error) && (
@@ -530,30 +538,42 @@ export function Document({
           />
         </>
       )}
-      {doc.data?.html ? (
-        <Page source={doc.data.html} data={live} />
-      ) : (
-        !state.error &&
-        !doc.error &&
-        (state.isPending || head > 0 ? (
-          <Label small muted style={{ padding: 16 }}>
-            보드를 읽는 중…
-          </Label>
-        ) : (
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }}>
-            <Label strong style={{ fontSize: 17, lineHeight: 26 }}>
-              빈 Workboard
-            </Label>
-            <Label muted>에이전트에게 지금 작업에 맞는 보드를 만들어 달라고 요청하세요.</Label>
-            <View style={{ backgroundColor: c.surface1, padding: 12, borderRadius: 10 }}>
-              <Label>“지금까지 논의한 내용을 Workboard에 정리하고, 실행 중인 실험은 진행률이 보이게 해 줘.”</Label>
-            </View>
-            <Button text="직접 HTML 작성" icon="Code" active action={() => start(stub)} />
-            <Button text="프로젝트에서 가져오기" icon="GitBranch" action={() => setMode("project")} />
-            <Button text="대화 및 기존 보드" icon="MessagesSquare" action={() => setMode("legacy")} />
-          </ScrollView>
-        ))
-      )}
+      <JournalView
+        tab={tab}
+        select={select}
+        reference={reference}
+        call={call}
+        runCursor={state.data?.runCursor}
+        openAgent={openAgent}
+        board={
+          doc.data?.html ? (
+            <Page source={doc.data.html} data={live} />
+          ) : (
+            !state.error &&
+            !doc.error &&
+            (state.isPending || head > 0 ? (
+              <Label small muted style={{ padding: 16 }}>
+                보드를 읽는 중…
+              </Label>
+            ) : (
+              <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }}>
+                <Label strong style={{ fontSize: 17, lineHeight: 26 }}>
+                  자유 편집 보드
+                </Label>
+                <Label muted>
+                  대화와 실험은 자동으로 정리됩니다. 이 화면에는 작업에 맞는 HTML을 자유롭게 작성할 수 있습니다.
+                </Label>
+                <View style={{ backgroundColor: c.surface1, padding: 12, borderRadius: 10 }}>
+                  <Label>“지금까지 논의한 내용을 Workboard에 정리하고, 실행 중인 실험은 진행률이 보이게 해 줘.”</Label>
+                </View>
+                <Button text="직접 HTML 작성" icon="Code" active action={() => start(stub)} />
+                <Button text="프로젝트에서 가져오기" icon="GitBranch" action={() => setMode("project")} />
+                <Button text="대화 및 기존 보드" icon="MessagesSquare" action={() => setMode("legacy")} />
+              </ScrollView>
+            ))
+          )
+        }
+      />
     </>
   );
 }

@@ -1,7 +1,7 @@
 {
   "id": "paseo-workboard",
   "name": "Workboard",
-  "description": "에이전트가 HTML을 공동 편집하고 작업 이력과 실시간 지표를 공유합니다.",
+  "description": "작업공간 대화를 자동으로 모으고 주제별 실험과 공동 편집 HTML을 보여 줍니다.",
   "requirements": {
     "paseo": ">=0.22.3"
   },

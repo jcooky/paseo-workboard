@@ -6,7 +6,7 @@ export default function contribute(client: PluginClientContext) {
     client.addSidebarView({
       id: "board",
       title: "Workboard",
-      description: "대화와 리서치, 할 일을 작업공간별로 정리합니다.",
+      description: "자동 대화 기록, 주제별 실험과 자유 편집 보드를 엽니다.",
       Component: Sidebar,
     }),
     client.addWorkspacePanel({

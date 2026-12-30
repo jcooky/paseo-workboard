@@ -1,0 +1,132 @@
+// Keep the automatic journal separate from exported HTML, job channels and hand-written notes.
+export type Cursor = { epoch: string; seq: number };
+function visibleText(text: string) {
+  return text.replace(/!\[[^\]\n]*\]\([^\n)]*\)/g, "[첨부 이미지]").trim();
+}
+type Row = { seqStart: number; seqEnd: number; timestamp: string; item: { type: string; text?: string } };
+export type Page = {
+  epoch: string;
+  entries: Row[];
+  hasOlder: boolean;
+  startCursor: Cursor | null;
+  endCursor: Cursor | null;
+  staleCursor?: boolean;
+  reset?: boolean;
+  gap?: boolean;
+  error?: string | null;
+  retirements?: { seq: number; retireFromSeq: number }[];
+};
+export type Message = { seq: number; at: string; user: boolean; text: string };
+export type Journal = { end: Cursor | null; messages: Message[] };
+export type Fetch = (options: {
+  direction: "tail" | "before";
+  projection: "projected";
+  cursor?: Cursor;
+  limit: number;
+}) => Promise<Page>;
+
+export async function readJournal(
+  fetch: Fetch,
+  previous?: Journal,
+  alive = () => true,
+  preview?: (j: Journal) => void,
+): Promise<Journal> {
+  const pages: Message[][] = [];
+  let cursor: Cursor | undefined,
+    end: Cursor | null = null;
+  const retired: NonNullable<Page["retirements"]> = [];
+  let earlier: Message[] = [];
+  do {
+    if (!alive()) throw Error("읽기 취소");
+    const p = await fetch({
+      direction: cursor ? "before" : "tail",
+      projection: "projected",
+      cursor,
+      limit: !cursor && previous?.end ? 32 : 200,
+    });
+    if (p.error) throw Error(p.error);
+    if (p.gap || p.staleCursor || p.reset || (cursor && p.epoch !== cursor.epoch))
+      throw Error("대화가 변경되었습니다. 이력을 다시 읽어 주세요.");
+    if (!cursor) end = p.endCursor;
+    const batch: Message[] = [];
+    for (const e of p.entries) {
+      // Never keep reasoning, tool arguments, output, images, or unrelated metadata.
+      if (
+        (e.item.type === "user_message" || e.item.type === "assistant_message") &&
+        (e.item.text?.trim() || e.item.type === "user_message")
+      ) {
+        batch.push({
+          seq: e.seqStart,
+          at: e.timestamp,
+          user: e.item.type === "user_message",
+          text: visibleText(e.item.text ?? "") || "첨부 메시지",
+        });
+      }
+    }
+    pages.push(batch);
+    if (p.retirements?.length) retired.push(...p.retirements);
+    if (!p.hasOlder) break;
+    const start = p.startCursor;
+    if (!start || start.epoch !== p.epoch || (cursor && start.seq >= cursor.seq))
+      throw Error("이전 대화 위치를 확인할 수 없습니다.");
+    if (previous?.end?.epoch === p.epoch && start.seq <= previous.end.seq && !retired.length) {
+      earlier = previous.messages.filter((m) => m.seq < start.seq);
+      break;
+    }
+    if (!cursor && !retired.length && !previous && batch.length) preview?.({ end, messages: batch });
+    cursor = start;
+  } while (cursor);
+  const rows = [...earlier, ...pages.reverse().flat()];
+  return {
+    end,
+    messages: retired.length
+      ? rows.filter((m) => !retired.some((r) => m.seq >= r.retireFromSeq && m.seq < r.seq))
+      : rows,
+  };
+}
+
+export type Turn = {
+  key: string;
+  agent: string;
+  at: string;
+  prompt: string;
+  answers: Message[];
+  stages: (keyof typeof stages)[];
+};
+export const stages = { train: "학습", inference: "추론", test: "테스트", other: "기타" };
+const patterns: [keyof typeof stages, RegExp][] = [
+  ["train", /학습|훈련|파인튜닝|\b(?:train(?:ing|ed)?|pretrain(?:ing)?|fine[- ]?tun(?:ing|e))\b/i],
+  ["inference", /추론|\binfer(?:ence|ring)?\b/i],
+  ["test", /테스트|검증|평가|벤치마크|\b(?:tests?|testing|eval(?:uation)?|benchmark|validation)\b/i],
+  ["other", /실험|\bexperiments?\b/i],
+];
+export function turns(agent: string, messages: Message[]) {
+  const out: Turn[] = [];
+  let t: Turn | undefined;
+  for (const m of messages) {
+    if (m.user || !t) {
+      t = { key: agent + "/" + m.seq, agent, at: m.at, prompt: m.user ? m.text : "이전 응답", answers: [], stages: [] };
+      out.push(t);
+    }
+    if (!m.user) t.answers.push(m);
+    for (const [name, re] of patterns) if (!t.stages.includes(name) && re.test(m.text)) t.stages.push(name);
+  }
+  for (const item of out) if (item.stages.length > 1) item.stages = item.stages.filter((s) => s !== "other");
+  return out;
+}
+export const matches = (turn: Turn, q: string) =>
+  !q || turn.prompt.toLowerCase().includes(q) || turn.answers.some((a) => a.text.toLowerCase().includes(q));
+
+export function previewText(turn: Turn, q: string) {
+  let fallback = "";
+  for (let i = turn.answers.length - 1; i >= 0; i--) {
+    const text = turn.answers[i].text;
+    if (q) {
+      const index = text.toLowerCase().indexOf(q);
+      if (index !== -1) return (index > 34 ? "…" : "") + text.slice(Math.max(0, index - 34), index + 240);
+    }
+    if (!fallback && text.replace(/\[첨부 이미지\]/g, "").trim()) fallback = text;
+    if (fallback && !q) break;
+  }
+  return fallback || turn.answers.at(-1)?.text || "";
+}

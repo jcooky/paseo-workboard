@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+export const buildLabel = "v0.1.0-r1";
 export const LIMIT = 256 * 1024;
 const version = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const base = version.describe("Version you read. Use 0 only for the first save.");
@@ -26,6 +27,17 @@ export const ops = {
     target,
     html: html.describe("Replacement inner HTML, without the enclosing element"),
   }),
+  patch_many: z.object({ base, reason, changes: z.array(z.object({ target, html })).min(1).max(16) }),
+  experiment: z.object({
+    id: channel.describe("Stable, workspace-wide run ID"),
+    base: version.describe("Last version for this run ID. Start at 0."),
+    topic: z.string().trim().min(1).max(120),
+    title: z.string().trim().min(1).max(160),
+    stage: z.enum(["train", "inference", "test", "other"]),
+    status: z.enum(["planned", "running", "completed", "failed", "canceled"]),
+    note: z.string().trim().min(1).max(600),
+  }),
+  experiments: z.object({ id: channel.optional(), before: version.optional() }),
   history: z.object({ before: version.optional(), limit: z.number().int().min(1).max(50).optional() }),
   diff: z.object({ from: version, to: version.optional() }),
   restore: z.object({ base, reason, version: version.positive() }),
@@ -65,7 +77,17 @@ export type Draft = {
   cause: string;
 };
 export type Signal = { channel: string; version: number; at: string; author: string; value: unknown };
+export type Run = Omit<z.infer<typeof ops.experiment>, "base"> & {
+  seq: number;
+  version: number;
+  author: string;
+  at: string;
+};
 export type Result = {
+  runs?: Run[];
+  more?: boolean;
+  runCursor?: number;
+  changes?: { target: string; html: string }[];
   version: number;
   html?: string;
   author?: string;

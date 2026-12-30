@@ -2,8 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
-import type { Action, Draft, Stamp, Result, Signal } from "../shared/protocol.ts";
-import { compare, part, patch, regions } from "./document.ts";
+import type { Action, Draft, Stamp, Result, Signal, Run } from "../shared/protocol.ts";
+import { compare, part, ranges, replaceParts, regions } from "./document.ts";
 
 type Revision = Stamp & { html: string };
 const columns = "version,parent,base,at,author,reason,target";
@@ -25,6 +25,10 @@ export class Store {
       id INTEGER PRIMARY KEY,ws TEXT,base INTEGER,head INTEGER,
       at TEXT,author TEXT,reason TEXT,target TEXT,cause TEXT,html TEXT);
     CREATE INDEX IF NOT EXISTS drafts_by_ws ON drafts(ws,id);
+    CREATE TABLE IF NOT EXISTS experiments(
+      seq INTEGER PRIMARY KEY,ws TEXT NOT NULL,id TEXT NOT NULL,version INTEGER NOT NULL,at TEXT,author TEXT,
+      topic TEXT,title TEXT,stage TEXT,status TEXT,note TEXT,UNIQUE(ws,id,version));
+    CREATE INDEX IF NOT EXISTS experiments_by_ws ON experiments(ws,seq);
     CREATE TABLE IF NOT EXISTS samples(ws TEXT PRIMARY KEY,cursor INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS signals(
       ws TEXT,channel TEXT,version INTEGER,at TEXT,author TEXT,json TEXT,PRIMARY KEY(ws,channel,version));
@@ -50,7 +54,7 @@ export class Store {
   read(ws: string, v = this.head(ws)): Revision {
     if (!v) return empty;
     const r = this.db.prepare("SELECT " + columns + ",html FROM revisions WHERE ws=? AND version=?").get(ws, v);
-    if (!r) throw Error("이 작업공간에 v" + v + " 버전이 없습니다.");
+    if (!r) throw Error("이 작업공간에 문서 #" + v + "이 없습니다.");
     return r as Revision;
   }
   history(ws: string, before = Number.MAX_SAFE_INTEGER, limit = 20): Result {
@@ -69,7 +73,8 @@ export class Store {
         .get(ws, op.draft);
       if (!row) throw Error("충돌 초안이 없습니다.");
       const { html, ...draft } = row;
-      return { version: this.head(ws), draft: draft as Draft, html: String(html) };
+      const changes = String(draft.target).includes(" #") ? JSON.parse(String(html)) : undefined;
+      return { version: this.head(ws), draft: draft as Draft, html: String(html), changes };
     }
     const { version, html, at, author } = this.read(ws, op.version);
     return {
@@ -83,52 +88,83 @@ export class Store {
         .reverse(),
     };
   }
-  edit(ws: string, author: string, op: Extract<Action, { op: "write" | "patch" | "restore" }>): Result {
+  edit(ws: string, author: string, op: Extract<Action, { op: "write" | "patch" | "patch_many" | "restore" }>): Result {
     return this.lock(() => {
       const latest = this.read(ws);
       const base = this.read(ws, op.base);
-      const target = op.op === "patch" ? op.target : "";
-      const wanted = op.op === "restore" ? this.read(ws, op.version).html : op.html;
+      const changes =
+        op.op === "patch_many" ? op.changes : op.op === "patch" ? [{ target: op.target, html: op.html }] : [];
+      const target = changes.map((c) => c.target).join(" #");
+      const wanted =
+        op.op === "restore"
+          ? this.read(ws, op.version).html
+          : op.op === "patch_many"
+            ? changes.length === 1
+              ? changes[0].html
+              : JSON.stringify(changes)
+            : op.html;
       const at = new Date().toISOString();
-      const reason = op.op === "restore" ? "v" + op.version + " 복원 / " + op.reason : op.reason;
-      const conflict = (cause: string): Result => {
+      const reason = op.op === "restore" ? "문서 #" + op.version + " 복원 / " + op.reason : op.reason;
+      const conflict = (cause: string, stem = changes[0]?.target || "board"): Result => {
         const draft = { base: base.version, head: latest.version, author, at, reason, target, cause };
         const id = this.db
           .prepare("INSERT INTO drafts(ws,base,head,at,author,reason,target,cause,html) VALUES(?,?,?,?,?,?,?,?,?)")
           .run(ws, op.base, latest.version, at, author, reason, target, cause, wanted).lastInsertRowid;
-        const stem = target || "board";
+
         return {
           version: latest.version,
           conflict: cause,
           draft: { id: Number(id), ...draft },
-          advice: `v${op.base} → v${latest.version} 차이와 초안 ${id}을 확인하세요. 최신 문서를 다시 읽고 변경을 합치거나 #${stem}-a, #${stem}-b처럼 독립된 형제 요소에 서로 다른 ID를 배정하세요. 기존 변경을 지운 채 버전만 올려 재시도하지 마세요.`,
+          advice: `문서 #${op.base} → #${latest.version} 차이와 초안 ${id}을 확인하세요. 요청한 변경은 모두 보류했습니다. 최신 문서를 다시 읽고 변경을 합치거나 #${stem}-a, #${stem}-b처럼 독립된 형제 요소에 서로 다른 ID를 배정하세요. 공통 CSS나 JS는 기능별 style, script ID로 나눌 수 있습니다. 버전만 올려 덮어쓰지 마세요.`,
           diff: compare(base.html, latest.html, op.base, latest.version),
         };
       };
       let next = wanted;
       if (target) {
-        const old = part(base.html, target);
+        const old = ranges(base.html, changes);
+        // Validate the proposal in its original context first. A new duplicate ID,
+        // nesting or missing element on the latest page is a recoverable conflict.
+        next = replaceParts(base.html, old);
         if (latest.version !== base.version) {
-          let current;
-          try {
-            current = part(latest.html, target);
-          } catch {
-            return conflict("#" + target + " 요소가 삭제되거나 이름 또는 구조가 변경됐습니다.");
-          }
-          if (old.outer !== current.outer) {
-            const who = this.db
+          const index = regions(latest.html);
+          const changed = old.filter((r) => {
+            const loc = index.get(r.target);
+            return !loc || latest.html.slice(loc.start, loc.end) !== r.outer;
+          });
+          if (changed.length) {
+            const ids = changed.map((r) => r.target);
+            const recent = this.db
               .prepare(
-                "SELECT DISTINCT author FROM revisions WHERE ws=? AND version>? AND (target=? OR target='') LIMIT 6",
+                "SELECT author,reason,target FROM revisions WHERE ws=? AND version>? ORDER BY version DESC LIMIT 50",
               )
-              .all(ws, op.base, target)
-              .map((r) => r.author)
-              .join(", ");
+              .all(ws, op.base);
+            const authors = recent
+              .filter(
+                (r) =>
+                  !r.target ||
+                  String(r.target)
+                    .split(" #")
+                    .some((id) => ids.includes(id)),
+              )
+              .slice(0, 3);
+            const context = authors.length
+              ? "관련 편집 " + authors.map((r) => r.author + " / " + r.reason).join(", ")
+              : "최근 편집 " + latest.author + " / " + latest.reason;
             return conflict(
-              "#" + target + "의 내용 또는 속성이 이미 수정됐습니다. 관련 편집자 " + (who || latest.author),
+              changed
+                .map((r) => "#" + r.target + (index.has(r.target) ? " 내용 또는 속성 변경" : " 삭제 또는 이름 변경"))
+                .join(", ") +
+                ". " +
+                context,
+              ids[0],
             );
           }
+          try {
+            next = replaceParts(latest.html, ranges(latest.html, changes));
+          } catch (error) {
+            return conflict("최신 문서와 합칠 수 없습니다. " + String(error));
+          }
         }
-        next = patch(latest.html, target, wanted);
       } else if (latest.version !== base.version) {
         return conflict("전체 문서의 기준 버전이 오래됐습니다. 최근 편집자 " + latest.author + " / " + latest.reason);
       }
@@ -145,6 +181,45 @@ export class Store {
         author,
         summary: op.base === latest.version ? "저장 완료" : "다른 영역의 변경을 유지하고 병합했습니다.",
       };
+    });
+  }
+  runCursor(ws: string) {
+    return Number(this.db.prepare("SELECT max(seq) AS last FROM experiments WHERE ws=?").get(ws)?.last ?? 0);
+  }
+  experiments(ws: string, id?: string, before = Number.MAX_SAFE_INTEGER): Result {
+    const fields = "seq,id,version,at,author,topic,title,stage,status,note";
+    const rows = (
+      id
+        ? this.db
+            .prepare("SELECT " + fields + " FROM experiments WHERE ws=? AND id=? AND seq<? ORDER BY seq DESC LIMIT 51")
+            .all(ws, id, before)
+        : this.db
+            .prepare(
+              "SELECT " +
+                fields +
+                " FROM experiments WHERE seq IN (SELECT max(seq) FROM experiments WHERE ws=? GROUP BY id) AND seq<? ORDER BY seq DESC LIMIT 51",
+            )
+            .all(ws, before)
+    ) as Run[];
+    return { version: this.head(ws), runs: rows.slice(0, 50), more: rows.length > 50 };
+  }
+  experiment(ws: string, author: string, op: Extract<Action, { op: "experiment" }>): Result {
+    return this.lock(() => {
+      const previous = this.experiments(ws, op.id).runs?.[0];
+      if ((previous?.version ?? 0) !== op.base)
+        return {
+          version: this.head(ws),
+          runs: previous ? [previous] : [],
+          conflict: "같은 실험의 기록이 바뀌었습니다.",
+          advice: "최신 기록을 확인하고 내용을 합치세요. 다른 실행이라면 새 ID를 사용하세요.",
+        };
+      const { id, topic, title, stage, status, note } = op;
+      this.db
+        .prepare(
+          "INSERT INTO experiments(ws,id,version,at,author,topic,title,stage,status,note) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        )
+        .run(ws, id, op.base + 1, new Date().toISOString(), author, topic, title, stage, status, note);
+      return { version: this.head(ws), runs: this.experiments(ws, id).runs?.slice(0, 1) };
     });
   }
   cursor(ws: string) {
@@ -194,6 +269,10 @@ export class Store {
   }
   run(ws: string, author: string, op: Exclude<Action, { op: "project" }>): Result {
     switch (op.op) {
+      case "experiment":
+        return this.experiment(ws, author, op);
+      case "experiments":
+        return this.experiments(ws, op.id, op.before);
       case "history":
         return this.history(ws, op.before, op.limit);
       case "diff": {

@@ -240,6 +240,7 @@ function Board(props: Props) {
     <Document
       reference={props.reference}
       title={title || "Workboard"}
+      openAgent={props.openAgent}
       spaces={select ? () => setSwitch(true) : undefined}
       legacy={<LegacyBoard {...props} />}
     />

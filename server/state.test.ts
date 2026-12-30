@@ -208,3 +208,125 @@ test("projectless fallback only accepts a real managed directory for this id", (
   symlinkSync(home, dir);
   assert.equal(managedRoot(id, home), null);
 });
+
+test("cross-agent batch updates HTML, CSS and JS in a single revision, preserving remote edits", (t) => {
+  const store = fixture(t);
+  const initial = html + '<style id="css">#a{}</style><script id="js">void 0</script>';
+  store.edit("ws", "A", { ...start, base: 1, html: initial });
+  store.edit("ws", "A", { ...change, base: 2, target: "b", html: "from A" });
+  const changes = [
+    { target: "js", html: "if(2<3) alert('✓')" },
+    { target: "a", html: "edited on behalf of A" },
+    { target: "css", html: "#a{opacity:.8}" },
+  ];
+  const saved = store.edit("ws", "B", { op: "patch_many", base: 2, reason: "sync", changes });
+  assert.equal(saved.version, 4);
+  const doc = store.read("ws");
+  for (const v of changes) assert.equal(part(doc.html, v.target).content, v.html);
+  assert.equal(part(doc.html, "b").content, "from A");
+  assert.equal(doc.author, "B");
+  assert.equal(doc.target, "js #a #css");
+  assert.equal(doc.base, 2);
+  assert.equal(doc.parent, 3);
+  const dir = temp(t);
+  const token = project(store, "ws", "A", dir, { op: "project", action: "status" }).token;
+  project(store, "ws", "A", dir, { op: "project", action: "export", history: true, token, base: 4 });
+  const tok = project(store, "new", "A", dir, { op: "project", action: "status" }).token;
+  project(store, "new", "A", dir, { op: "project", action: "import", history: true, token: tok, base: 0 });
+  assert.deepEqual(store.read("ws"), store.read("new"));
+});
+test("a conflicting common script prevents every change and retains the entire draft", (t) => {
+  const store = fixture(t);
+  store.edit("ws", "A", { ...start, base: 1, html: html + '<style id="css"></style><script id="js">1</script>' });
+  store.edit("ws", "Alice", { ...change, base: 2, target: "js", html: "2" });
+  const changes = [
+    { target: "a", html: "not saved" },
+    { target: "css", html: "a{}" },
+    { target: "js", html: "3" },
+  ];
+  const conflict = store.edit("ws", "Bob", { op: "patch_many", base: 2, reason: "sync", changes });
+  assert.match(conflict.conflict!, /#js.*Alice/);
+  assert.match(conflict.advice!, /#js-a/);
+  assert.deepEqual(store.readDocument("ws", { op: "read", draft: conflict.draft!.id }).changes, changes);
+  assert.equal(store.head("ws"), 3);
+  assert.equal(part(store.read("ws").html, "a").content, "one");
+  assert.equal(part(store.read("ws").html, "css").content, "");
+  assert.equal(part(store.read("ws").html, "js").content, "2");
+});
+test("batch rejects overlapping, duplicate, and escaping targets and drafts new collisions on rebase", (t) => {
+  const store = fixture(t);
+  const first = { target: "a", html: "A" };
+  const patch = (second: typeof first) =>
+    store.edit("ws", "B", { op: "patch_many", base: 1, reason: "sync", changes: [first, second] });
+  assert.throws(() => patch(first), /겹치는/);
+  assert.throws(() => patch({ target: "page", html: "x" }), /겹치는/);
+  assert.throws(() => patch({ target: "b", html: "</section>escape" }));
+  assert.equal(store.head("ws"), 1);
+  store.edit("ws", "A", { ...change, html: '<p id="new">a</p>' });
+  const res = store.edit("ws", "B", { ...change, target: "b", html: '<p id="new">b</p>' });
+  assert.match(res.conflict!, /중복/);
+  assert.equal(store.head("ws"), 2);
+  assert(res.draft?.id);
+});
+test("experiment reports have their own optimistic versions, are scoped, and stay out of Git and frame data", (t) => {
+  const store = fixture(t);
+  const run = {
+    op: "experiment",
+    id: "run1",
+    topic: "topic1",
+    stage: "train",
+    status: "running",
+    base: 0,
+    title: "test run",
+    note: "internal-only",
+  } as const;
+  const result = store.run("ws", "a", run);
+  assert.equal(result.runs![0].version, 1);
+  assert.equal(store.runCursor("ws"), 1);
+  assert.equal(store.runCursor("other"), 0);
+  assert(store.run("ws", "b", run).conflict);
+  store.run("ws", "b", { ...run, status: "completed", base: 1, note: "loss=0.45" });
+  assert.deepEqual(
+    store.run("ws", "u", { op: "experiments", id: "run1" }).runs!.map((s) => s.status),
+    ["completed", "running"],
+  );
+  assert.deepEqual(
+    store.run("ws", "u", { op: "experiments" }).runs!.map((s) => s.status),
+    ["completed"],
+  );
+  assert.deepEqual(store.run("other", "u", { op: "experiments" }).runs, []);
+  assert.equal(store.head("ws"), 1);
+  assert.deepEqual(store.data("ws").data, []);
+  assert.throws(() => parseAction({ ...run, status: "successMaybe" }));
+  const dir = temp(t);
+  const token = project(store, "ws", "a", dir, { op: "project", action: "status" }).token;
+  project(store, "ws", "a", dir, { op: "project", action: "export", token, base: 1, history: true });
+  for (const f of ["board.html", "history.jsonl"])
+    assert(!readFileSync(join(dir, ".paseo-workboard", f), "utf-8").includes("internal-only"));
+});
+test("pagination returns one latest snapshot per run and all changes for one run", (t) => {
+  const store = fixture(t);
+  const run = {
+    op: "experiment",
+    id: "run1",
+    topic: "topic1",
+    stage: "test",
+    status: "running",
+    base: 0,
+    title: "test",
+    note: "x",
+  } as const;
+  for (let i = 0; i < 55; i++) {
+    store.run("ws", "B", { ...run, id: "X" + i });
+    store.run("ws", "A", { ...run, base: i });
+  }
+  for (const id of [undefined, "run1"]) {
+    const one = store.experiments("ws", id);
+    assert.equal(one.more, true);
+    assert.equal(one.runs!.length, 50);
+    const two = store.experiments("ws", id, one.runs!.at(-1)!.seq);
+    const all = [...one.runs!, ...two.runs!];
+    assert.equal(two.more, false);
+    assert.equal(new Set(all.map((r) => (id ? r.version : r.id))).size, id ? 55 : 56);
+  }
+});

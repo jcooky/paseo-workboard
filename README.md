@@ -1,8 +1,10 @@
 # Paseo Workboard
 
+**개발본 v0.1.0-r1**. 정식 출시 전 패키지 버전은 `0.1.0`으로 유지합니다. 작업공간에서 반영한 개발 변경은 `r1`, `r2`, `r3` 순으로 표기합니다. HTML을 저장할 때마다 올라가는 문서 번호, 실험별 기록 번호와 채널 버전은 각각 독립적입니다.
+
 하나의 작업공간에서 여러 에이전트와 사람이 HTML 문서를 공동 편집합니다. 목적에 맞는 레이아웃은 에이전트가 결정합니다. 긴 대화 중에 연구 질문이 바뀌면 화면 전체를 교체하거나 기존 화면에서 필요한 부분만 갱신할 수 있습니다.
 
-[예시 HTML](../.paseo-workboard/board.html)과 [에이전트 지침](skills/paseo-workboard/SKILL.md)을 참고하세요. [Progress 1.24.1](https://github.com/stevecastaneda/paseo-plugins/tree/2038f6dfabeac1bb7a42f63c6225ad3ed0ab4045/progress)에서 출발한 플러그인입니다. 기존 메타데이터 기반 [0.1 화면](legacy.md)은 상단 대화 버튼에서 계속 열 수 있습니다. 기존 카드와 채팅은 HTML로 자동 전송하지 않습니다.
+[예시 HTML](../.paseo-workboard/board.html)과 [에이전트 지침](skills/paseo-workboard/SKILL.md)을 참고하세요. [Progress 1.24.1](https://github.com/stevecastaneda/paseo-plugins/tree/2038f6dfabeac1bb7a42f63c6225ad3ed0ab4045/progress)에서 출발한 플러그인입니다. 기존 메타데이터 기반 [기존 카드 화면](legacy.md)은 상단 대화 버튼에서 계속 열 수 있습니다. 기존 카드와 채팅은 HTML로 자동 전송하지 않습니다.
 
 ## 설치 및 시작
 
@@ -16,8 +18,26 @@ paseo plugin update paseo-workboard
 
 - Command Center(⌘K 또는 Ctrl+K)에서 **Open Workboard**를 실행하면 오른쪽 Explorer에 열립니다.
 - **Settings → Sidebar → Sidebar view → Workboard**를 고르거나 **Toggle Workboard sidebar**를 실행해 왼쪽 목록을 전환합니다.
-- 에이전트에게 “지금까지의 논의와 다음 실험을 Workboard에 정리해 줘”라고 요청합니다. 에이전트 도구가 허용된 세션에는 열릴 때 `workboard_*` 도구가 붙습니다. `workboard_read`에서 `guide: true`로 지침을 읽을 수 있습니다.
+- 에이전트 도구가 허용된 세션에는 열릴 때 `workboard_*` 도구가 붙습니다. `workboard_read`에서 `guide: true`로 지침을 읽을 수 있습니다.
 - 상단 **편집 영역**에서 ID별 요청을 복사해 담당자에게 전달하거나 영역의 내부 HTML을 편집합니다. **HTML 편집**은 전체 문서를 다룹니다. **수정 이력**에서 버전 간 차이와 충돌 초안을 봅니다. **프로젝트 파일**에서 Git에 포함할 파일을 명시적으로 가져오거나 내보냅니다.
+
+## 자동 기록
+
+- **흐름**은 현재 작업공간에 표시되는 에이전트들의 질문과 답변을 최신순으로 모읍니다. 처음 열면 이전 페이지까지 읽고, 열려 있는 동안 새 메시지를 구독합니다. 닫았다가 열면 Paseo에 남은 이력을 다시 읽습니다. 키워드 검색, 질문별 응답 펼치기와 원본 대화 열기를 지원합니다. 목록은 40개씩 표시합니다.
+- **실험**은 주제별 목록과 학습, 추론, 테스트 필터를 제공합니다. 실행 ID를 열면 상태와 결과가 바뀐 이력을 볼 수 있습니다. 하단에 표시하는 관련 대화는 키워드로 찾으므로 계획과 예시도 들어갑니다. 대화에 나온 수치만으로 실행 여부나 성공을 판정하지 않습니다.
+- **보드**는 자유 편집 HTML을 보여 줍니다. 에이전트는 별도 요청이 없어도 긴 작업의 주요 결정, 연구 주제 변경과 인계를 반영하도록 안내받습니다. 무관한 변경과 대화 원문 복사를 피합니다.
+
+흐름은 화면에서 직접 구성합니다. 비공개 추론, 도구 출력과 이미지 본문은 목록에서 제외합니다. 백그라운드 에이전트, 보관된 대화, Paseo가 제공하지 않는 과거 기록은 대상에서 빠집니다. 자동으로 읽은 메시지는 SQLite와 Git 파일, 사용자 HTML 프레임에 전달하지 않습니다.
+
+### 실험 기록
+
+도구와 지시사항을 지원하는 대화에서는 실제 실험의 시작과 종료를 에이전트가 기록하도록 안내합니다. 작업 자체에서 CLI를 호출해도 됩니다. `workboard_experiments {}`로 실험 목록을 읽은 뒤 `workboard_experiment`에 다음과 같이 전달합니다.
+
+```json
+{"id":"baseline-01","topic":"Baseline","stage":"train","status":"running","title":"학습 1차","note":"첫 체크포인트 생성","base":0}
+```
+
+처음에는 `base`에 0을 쓰고 이후에는 해당 실행의 `runs[0].version`을 씁니다. 다른 에이전트가 먼저 기록하면 최신 상태를 읽어 합칩니다. `workboard_experiments {"id":"baseline-01"}`로 개별 이력을 확인합니다. 한 번에 최대 50개를 반환하며 `more`가 참이면 마지막 항목의 `seq`를 `before`로 전달합니다. 에이전트가 도구를 쓰지 않은 과거 실험은 관련 대화에서 찾을 수 있습니다.
 
 ## 공동 편집
 
@@ -30,11 +50,27 @@ paseo plugin update paseo-workboard
 </main>
 ```
 
-두 에이전트가 v1에서 출발할 때 A가 `research`를 저장해 v2를 만들어도 B는 아래 요청으로 독립된 `experiment`를 고칠 수 있습니다.
+두 에이전트가 문서 #1에서 출발할 때 A가 `research`를 저장해 문서 #2를 만들어도 B는 아래 요청으로 독립된 `experiment`를 고칠 수 있습니다.
 
 ```json
 {"base":1,"target":"experiment","reason":"실험 조건 기록","html":"<p>같은 데이터 분할로 3회 반복</p>"}
 ```
+
+ID는 공유 편집 위치를 뜻합니다. 어느 에이전트든 다른 영역을 도울 수 있습니다. `<style id="plot-css">`, `<section id="plot">`, `<script id="plot-js">`를 함께 바꿀 때는 `workboard_patch_many`로 최대 16개의 서로 겹치지 않는 요소를 묶어 한 번에 저장합니다.
+
+```json
+{
+  "base": 4,
+  "reason": "실험 결과와 표시 방식 갱신",
+  "changes": [
+    {"target":"plot","html":"<output>대기</output>"},
+    {"target":"plot-css","html":"#plot output{color:var(--paseo-accent)}"},
+    {"target":"plot-js","html":"document.querySelector('#plot output').textContent='준비 완료'"}
+  ]
+}
+```
+
+대상 하나라도 충돌하면 요청 전체를 초안으로 보존합니다. 중복 대상과 부모, 자식을 함께 지정한 요청은 잘못된 입력으로 거절합니다. ID가 없는 태그는 먼저 최신 원문 전체를 읽고 ID를 추가합니다. 다른 ID에 있는 CSS 선택자, JS의 전역 변수나 DOM 참조가 서로 영향을 주는 경우까지 자동 판정하지는 않습니다. 선택자 범위를 좁히고 병합 후 동작을 확인하세요.
 
 - `workboard_patch`는 HTML 파서로 원문의 대상 위치를 찾습니다. ID를 한 번만 쓰고 닫는 태그를 명시하세요. 실행 중 React가 생성한 DOM은 대상에서 제외됩니다.
 - SQLite의 한 쓰기 트랜잭션에서 기준 버전과 현재 버전을 확인하고 새 이력을 기록합니다. 같은 요소의 속성이나 본문이 바뀌거나 요소가 사라지면 충돌합니다. 상위 요소의 교체는 하위 요소의 변경과 겹칠 수 있습니다. 전체 교체에는 최신 버전이 필요합니다.
@@ -66,7 +102,7 @@ git add -- .paseo-workboard/board.html
 git diff --cached -- .paseo-workboard
 ```
 
-코드 변경과 함께 검토하고 커밋합니다. 플러그인은 Git 명령을 실행하지 않습니다. 기본 가져오기는 현재 보드에 새 버전을 만듭니다. 새 작업공간에서 `history: true`로 가져오면 비어 있는 로컬 이력 전체를 복원할 수 있습니다. 수동으로 Git에서 HTML만 수정했다면 HTML만 가져오세요. 서로 다른 브랜치의 이력 파일은 자동 병합하지 않습니다. 실시간 데이터와 충돌 초안은 내보내지 않습니다.
+코드 변경과 함께 검토하고 커밋합니다. 플러그인은 Git 명령을 실행하지 않습니다. 기본 가져오기는 현재 보드에 새 버전을 만듭니다. 새 작업공간에서 `history: true`로 가져오면 비어 있는 로컬 이력 전체를 복원할 수 있습니다. 수동으로 Git에서 HTML만 수정했다면 HTML만 가져오세요. 서로 다른 브랜치의 이력 파일은 자동 병합하지 않습니다. 흐름과 실험 기록, 실시간 데이터와 충돌 초안은 내보내지 않습니다. HTML에 직접 작성한 내용은 내보내기에 포함됩니다.
 
 ## 권한과 개발
 

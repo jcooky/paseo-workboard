@@ -25,7 +25,7 @@ const item = z.object({
   parent: z.number().int(),
   at: z.iso.datetime(),
   author: z.string().max(300),
-  target: z.string().max(120),
+  target: z.string().max(2000),
   reason: z.string().max(400),
   html: z.string().min(1),
 });

@@ -12,6 +12,12 @@ const descriptions: Record<Name, string> = {
     "Replace the entire shared HTML board, including inline CSS/JS. Read first. Use the observed base version, 0 only if empty. On conflict inspect the returned draft and merge.",
   patch:
     "Replace only the inner HTML of a unique, explicit static id. Non-overlapping concurrent changes are preserved. If rejected, inspect the conflict and coordinate sibling IDs.",
+  patch_many:
+    "Atomic replacements for 1 to 16 disjoint static IDs (including style and script). Pass each target and its replacement inner HTML. Any conflict saves the whole proposal as one draft.",
+  experiment:
+    "Record one real run or a definite plan without waiting for a request. Use a stable ID, topic, stage and observed status. First base 0, then runs[0].version. Include evidence or a short result, no secrets.",
+  experiments:
+    "List the latest record per run in this workspace, or history for one id. For more use before with the last seq.",
   history:
     "List earlier Workboard revisions with authors, reasons, targets and recent conflict drafts. before is exclusive.",
   diff: "Compare two saved HTML versions as a unified diff. Defaults to the latest destination.",
@@ -48,8 +54,9 @@ export default function contribute(server: PluginServerContext) {
     const action = parseAction(JSON.parse(request));
     if (action.op === "data" && !action.channel && action.version === undefined) {
       const cursor = store.cursor(workspaceId);
-      if (since === cursor) return JSON.stringify({ version: store.head(workspaceId), cursor });
-      return JSON.stringify({ ...store.data(workspaceId), cursor });
+      const runCursor = store.runCursor(workspaceId);
+      if (since === cursor) return JSON.stringify({ version: store.head(workspaceId), cursor, runCursor });
+      return JSON.stringify({ ...store.data(workspaceId), cursor, runCursor });
     }
     return JSON.stringify(await run(workspaceId, "user", action, paseo, root));
   });
@@ -72,12 +79,27 @@ export default function contribute(server: PluginServerContext) {
   const stop = server.addHook("agent.open.before", async ({ request }) => {
     if (!request.workspaceId || request.purpose === "history" || !request.capabilities.tools) return;
     const allowed = tools.filter((t) => !request.capabilities.disabledTools.includes(t.name));
-    const hint =
-      "When working on this workspace's shared Workboard, designing its HTML, monitoring long jobs there or handing off multi-agent work, use the paseo-workboard skill or workboard_read({guide:true}). Choose a layout for the task. Preserve concurrent edits by patching your assigned static element ID with the base you read. Resolve conflicts before retrying.";
+    const has = (name: string) => allowed.some((t) => t.name === "workboard_" + name);
+    const hint = [
+      "Paseo Workboard automatically indexes visible conversation turns locally. Do not duplicate transcripts.",
+      has("experiment") && has("experiments")
+        ? "Proactively record substantive research runs (training, inference, evaluation, tests) without being asked. Use workboard_experiments to check IDs and workboard_experiment at start and outcome with topic, stable run ID, status and evidence. Use a separate ID per run, no secrets. Skip examples, casual mentions and trivial checks."
+        : "",
+      has("read") && has("patch") && has("write")
+        ? "For long work, significant decisions, topic changes or handoffs, keep the shared HTML Workboard useful without waiting for a request. Use the paseo-workboard skill or workboard_read({guide:true}). Preserve other work and designs. IDs are coordination hints, not ownership. Read the actual base before editing. Resolve conflicts before retrying."
+        : "",
+      has("patch_many") ? "Use workboard_patch_many for related markup, CSS and JS edits." : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     return {
       ...request,
       tools: [...request.tools, ...allowed],
-      ...(request.capabilities.appendSystemPrompt && allowed.some((t) => t.name === "workboard_read")
+      ...(request.capabilities.appendSystemPrompt &&
+      !request.background &&
+      request.purpose === "interactive" &&
+      request.provider !== "zcode" &&
+      has("read")
         ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), hint] }
         : {}),
     };
