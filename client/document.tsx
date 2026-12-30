@@ -10,7 +10,7 @@ import { JournalView, type Tab } from "./journal";
 import { buildLabel } from "../shared/protocol";
 import { Page } from "./frame";
 
-type Mode = "view" | "targets" | "legacy" | "edit" | "history" | "project";
+type Mode = "menu" | "view" | "targets" | "legacy" | "edit" | "history" | "project";
 const stub =
   '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>작업에 맞게 이 화면을 바꿔 보세요.</p>\n</main>';
 const empty: Signal[] = [];
@@ -314,7 +314,7 @@ export function Document({
     JSON.parse(await rpc({ workspaceId: reference.id, request: JSON.stringify(action) }));
   const cache = useQueryClient();
   const key = ["workboard-doc", reference.key];
-  const [tab, select] = useState<Tab>("log");
+  const [tab, select] = useState<Tab>("board");
   const [mode, setMode] = useState<Mode>("view");
   const [draft, setDraft] = useState("");
   const [base, setBase] = useState(0);
@@ -371,6 +371,57 @@ export function Document({
       back();
     },
   });
+  if (mode === "menu") {
+    const itemStyle = { justifyContent: "flex-start", minHeight: 40, backgroundColor: c.surface0 } as const;
+    return (
+      <>
+        <Top title="보드 관리" back={back} />
+        <ScrollView contentContainerStyle={{ padding: 10, gap: 3 }}>
+          <Button
+            style={itemStyle}
+            icon="Code"
+            text="HTML 편집"
+            disabled={state.isPending || !!state.error || (!!head && !doc.data)}
+            action={() => start(doc.data?.html ?? stub)}
+          />
+          <Button
+            style={itemStyle}
+            icon="Scan"
+            text="편집 영역"
+            disabled={!head || !doc.data}
+            action={() => {
+              note("");
+              setMode("targets");
+            }}
+          />
+          <Button
+            style={itemStyle}
+            icon="History"
+            name="수정 이력"
+            text={"수정 이력" + (head ? "  #" + head : "")}
+            action={() => setMode("history")}
+          />
+          <Button style={itemStyle} icon="GitBranch" text="프로젝트 파일" action={() => setMode("project")} />
+          <View style={{ height: 1, backgroundColor: c.border, marginVertical: 6 }} />
+          {!!head && (
+            <Button
+              style={itemStyle}
+              icon="ListChecks"
+              text="자동 요약"
+              action={() => {
+                select("summary");
+                setMode("view");
+              }}
+            />
+          )}
+          <Button style={itemStyle} icon="MessagesSquare" text="대화 및 기존 보드" action={() => setMode("legacy")} />
+          <Label small muted style={{ padding: 10 }}>
+            Workboard {buildLabel}
+          </Label>
+        </ScrollView>
+      </>
+    );
+  }
   if (mode === "targets")
     return (
       <>
@@ -484,48 +535,39 @@ export function Document({
     );
   return (
     <>
-      <View
-        style={{
-          ...row,
-          paddingHorizontal: 8,
-          paddingVertical: 5,
-          borderBottomWidth: 1,
-          borderColor: c.border,
-          gap: 2,
-          flexWrap: "wrap",
-        }}
-      >
-        <Pressable
-          style={{ ...row, ...grow, minWidth: 58, minHeight: 32 }}
-          onPress={spaces}
-          disabled={!spaces}
-          accessibilityRole={spaces ? "button" : "header"}
-          accessibilityLabel={spaces ? "작업공간 전환" : title}
-        >
-          <Label lines={1} strong style={{ flexShrink: 1 }}>
-            {title}
-          </Label>
-          {spaces && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={13} />}
-        </Pressable>
-        <Button icon="MessagesSquare" name="대화 및 기존 보드" action={() => setMode("legacy")} />
-        <Button
-          icon="Scan"
-          name="편집 영역"
-          action={() => {
-            note("");
-            setMode("targets");
+      {tab === "board" ? (
+        <View
+          style={{
+            ...row,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderBottomWidth: 1,
+            borderColor: c.border,
+            gap: 4,
           }}
-          disabled={!head || !doc.data}
+        >
+          <Pressable
+            style={{ ...row, ...grow, minHeight: 32 }}
+            onPress={spaces}
+            disabled={!spaces}
+            accessibilityRole={spaces ? "button" : "header"}
+            accessibilityLabel={spaces ? "작업공간 전환" : title}
+          >
+            <Label lines={1} strong style={{ flexShrink: 1 }}>
+              {title}
+            </Label>
+            {spaces && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={13} />}
+          </Pressable>
+          <Button icon="Search" name="대화 검색" action={() => select("log")} />
+          <Button icon="FlaskConical" name="실험 목록" action={() => select("runs")} />
+          <Button icon="Ellipsis" name="보드 관리" action={() => setMode("menu")} />
+        </View>
+      ) : (
+        <Top
+          title={tab === "runs" ? "실험 목록" : tab === "log" ? "대화 기록" : "자동 요약"}
+          back={() => select("board")}
         />
-        <Button
-          icon="Code"
-          name="HTML 편집"
-          disabled={state.isPending || !!state.error || (!!head && !doc.data)}
-          action={() => start(doc.data?.html ?? stub)}
-        />
-        <Button icon="History" text={"#" + head} name="수정 이력" action={() => setMode("history")} />
-        <Button icon="GitBranch" name="프로젝트 파일" action={() => setMode("project")} />
-      </View>
+      )}
       {(state.error || doc.error) && (
         <>
           <Hint text={errorText(state.error || doc.error)} />
@@ -540,38 +582,18 @@ export function Document({
       )}
       <JournalView
         tab={tab}
-        select={select}
         reference={reference}
         call={call}
         runCursor={state.data?.runCursor}
         openAgent={openAgent}
         board={
           doc.data?.html ? (
-            <Page source={doc.data.html} data={live} />
-          ) : (
-            !state.error &&
-            !doc.error &&
-            (state.isPending || head > 0 ? (
-              <Label small muted style={{ padding: 16 }}>
-                보드를 읽는 중…
-              </Label>
-            ) : (
-              <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }}>
-                <Label strong style={{ fontSize: 17, lineHeight: 26 }}>
-                  자유 편집 보드
-                </Label>
-                <Label muted>
-                  대화와 실험은 자동으로 정리됩니다. 이 화면에는 작업에 맞는 HTML을 자유롭게 작성할 수 있습니다.
-                </Label>
-                <View style={{ backgroundColor: c.surface1, padding: 12, borderRadius: 10 }}>
-                  <Label>“지금까지 논의한 내용을 Workboard에 정리하고, 실행 중인 실험은 진행률이 보이게 해 줘.”</Label>
-                </View>
-                <Button text="직접 HTML 작성" icon="Code" active action={() => start(stub)} />
-                <Button text="프로젝트에서 가져오기" icon="GitBranch" action={() => setMode("project")} />
-                <Button text="대화 및 기존 보드" icon="MessagesSquare" action={() => setMode("legacy")} />
-              </ScrollView>
-            ))
-          )
+            <Page key="custom" source={doc.data.html} data={live} />
+          ) : state.isPending || head > 0 ? (
+            <Label small muted style={{ padding: 16 }}>
+              보드를 읽는 중…
+            </Label>
+          ) : null
         }
       />
     </>

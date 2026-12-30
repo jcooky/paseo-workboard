@@ -81,3 +81,15 @@ test("image-only followups cannot hide the latest text, and search can surface a
   assert.equal(previewText(turn, "설계"), "설계 근거");
   assert.equal(turn.answers[2].text, "[첨부 이미지]");
 });
+
+test("a live page with no new todo keeps the plan and a cleared plan stays cleared", async () => {
+  const plan = { ...make(2, "", "todo"), item: { type: "todo", items: [{ text: "one", completed: true }] } };
+  const initial = await readJournal(async () => page([make(1, "q", "user_message"), plan, make(3, "yes")]));
+  const next = await readJournal(async () => page([make(3, "yes"), make(4, "update")], true), initial);
+  assert.equal(next.plan?.seq, 2);
+  const cleared = await readJournal(
+    async () => page([make(4, "update"), { ...make(5, "", "todo"), item: { type: "todo", items: [] } }], true),
+    next,
+  );
+  assert.deepEqual(cleared.plan?.items, []);
+});

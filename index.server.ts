@@ -86,7 +86,7 @@ export default function contribute(server: PluginServerContext) {
         ? "Proactively record substantive research runs (training, inference, evaluation, tests) without being asked. Use workboard_experiments to check IDs and workboard_experiment at start and outcome with topic, stable run ID, status and evidence. Use a separate ID per run, no secrets. Skip examples, casual mentions and trivial checks."
         : "",
       has("read") && has("patch") && has("write")
-        ? "For long work, significant decisions, topic changes or handoffs, keep the shared HTML Workboard useful without waiting for a request. Use the paseo-workboard skill or workboard_read({guide:true}). Preserve other work and designs. IDs are coordination hints, not ownership. Read the actual base before editing. Resolve conflicts before retrying."
+        ? "For long work, significant decisions, topic changes or handoffs, keep the shared HTML Workboard useful without waiting for a request. The saved HtmlFrame is the first screen. Lead with a compact task summary and real progress. Collapse details and keep transcripts in search. Use the paseo-workboard skill or workboard_read({guide:true}). Preserve other work and designs. IDs are coordination hints, not ownership. Read the actual base before editing. Resolve conflicts before retrying."
         : "",
       has("patch_many") ? "Use workboard_patch_many for related markup, CSS and JS edits." : "",
     ]

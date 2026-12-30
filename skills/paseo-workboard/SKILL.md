@@ -27,6 +27,10 @@ Stages are train, inference, test and other. Statuses are planned, running, comp
 - After a conflict, read the returned draft with `workboard_read {draft:id}`, inspect `workboard_diff {from,to}` and reread the head. Preserve both intents. If contributors compete for one element, propose sibling IDs and tell each contributor their target. Never just increase base and overwrite. A missing target needs coordination with the layout author.
 - `workboard_history {before,limit}` lists edits and recent conflict drafts. `workboard_read {version}` opens an old document. `workboard_restore {base,version,reason}` creates a new revision. Preserve newer work unless restoring was requested.
 
+## First screen
+
+Your HTML is the first screen in the sidebar. Keep the current outcome, next action and trustworthy progress visible at a glance. Use a short title, a sentence and only the few facts that matter. Prefer one continuous column with thin separators, modest type and theme colors. Show counts with a progress bar only when a real denominator is known. Collapse completed items, older decisions or secondary detail with `<details>`. Avoid repeating the toolbar, search, raw conversation, experiment list or instructions. Do not impose a fixed layout. Revisit the current summary as the task changes. A workspace with no saved HTML has a built-in automatic overview.
+
 ## Render
 
 Use responsive HTML, inline CSS and JS. Theme variables are `--paseo-bg`, `--paseo-fg`, `--paseo-surface`, `--paseo-muted`, `--paseo-border`, `--paseo-accent`, `--paseo-accent-fg`. Use them in CSS and Tailwind arbitrary values. Aim for legible controls on a narrow sidebar. The isolated frame has no network, filesystem or host actions. Do not rely on a CDN or browser storage.

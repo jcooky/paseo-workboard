@@ -1,9 +1,15 @@
+import type { Task } from "./board.ts";
 // Keep the automatic journal separate from exported HTML, job channels and hand-written notes.
 export type Cursor = { epoch: string; seq: number };
 function visibleText(text: string) {
   return text.replace(/!\[[^\]\n]*\]\([^\n)]*\)/g, "[첨부 이미지]").trim();
 }
-type Row = { seqStart: number; seqEnd: number; timestamp: string; item: { type: string; text?: string } };
+type Row = {
+  seqStart: number;
+  seqEnd: number;
+  timestamp: string;
+  item: { type: string; text?: string; items?: Task[] };
+};
 export type Page = {
   epoch: string;
   entries: Row[];
@@ -17,7 +23,8 @@ export type Page = {
   retirements?: { seq: number; retireFromSeq: number }[];
 };
 export type Message = { seq: number; at: string; user: boolean; text: string };
-export type Journal = { end: Cursor | null; messages: Message[] };
+export type Plan = { seq: number; at: string; items: Task[] };
+export type Journal = { end: Cursor | null; messages: Message[]; plan?: Plan };
 export type Fetch = (options: {
   direction: "tail" | "before";
   projection: "projected";
@@ -36,6 +43,7 @@ export async function readJournal(
     end: Cursor | null = null;
   const retired: NonNullable<Page["retirements"]> = [];
   let earlier: Message[] = [];
+  let plan: Plan | undefined;
   do {
     if (!alive()) throw Error("읽기 취소");
     const p = await fetch({
@@ -50,6 +58,13 @@ export async function readJournal(
     if (!cursor) end = p.endCursor;
     const batch: Message[] = [];
     for (const e of p.entries) {
+      if (
+        e.item.type === "todo" &&
+        (!plan || e.seqStart > plan.seq) &&
+        ![...retired, ...(p.retirements ?? [])].some((r) => e.seqStart >= r.retireFromSeq && e.seqStart < r.seq)
+      ) {
+        plan = { seq: e.seqStart, at: e.timestamp, items: e.item.items ?? [] };
+      }
       // Never keep reasoning, tool arguments, output, images, or unrelated metadata.
       if (
         (e.item.type === "user_message" || e.item.type === "assistant_message") &&
@@ -70,15 +85,17 @@ export async function readJournal(
     if (!start || start.epoch !== p.epoch || (cursor && start.seq >= cursor.seq))
       throw Error("이전 대화 위치를 확인할 수 없습니다.");
     if (previous?.end?.epoch === p.epoch && start.seq <= previous.end.seq && !retired.length) {
+      if (!plan && previous.plan && previous.plan.seq < start.seq) plan = previous.plan;
       earlier = previous.messages.filter((m) => m.seq < start.seq);
       break;
     }
-    if (!cursor && !retired.length && !previous && batch.length) preview?.({ end, messages: batch });
+    if (!cursor && !retired.length && !previous && batch.length) preview?.({ end, messages: batch, plan });
     cursor = start;
   } while (cursor);
   const rows = [...earlier, ...pages.reverse().flat()];
   return {
     end,
+    plan,
     messages: retired.length
       ? rows.filter((m) => !retired.some((r) => m.seq >= r.retireFromSeq && m.seq < r.seq))
       : rows,

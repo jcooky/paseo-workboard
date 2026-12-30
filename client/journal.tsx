@@ -2,12 +2,23 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useAgents, useAgent, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import { buildLabel, type Action, type Result, type Run } from "../shared/protocol";
-import { matches, previewText, readJournal, stages, turns, type Journal, type Turn } from "../shared/journal";
+import type { Action, Result, Run } from "../shared/protocol";
+import {
+  matches,
+  previewText,
+  readJournal,
+  stages,
+  turns,
+  type Journal,
+  type Turn,
+  type Plan,
+} from "../shared/journal";
 import { Button, Field, Label, grow, row, useTheme } from "./ui";
+import { Page } from "./frame";
+import { overview } from "../shared/summary";
 import { Conversation } from "./history";
 
-type Feed = { items: Turn[]; loading?: boolean; error?: string };
+type Feed = { items: Turn[]; plan?: Plan; loading?: boolean; error?: string };
 type Api = (op: Action) => Promise<Result>;
 type Change = (agent: string, payload: Partial<Feed>) => void;
 function queue() {
@@ -53,7 +64,7 @@ const Observer = memo(function Observer({
       if (clear) {
         old = undefined;
         reset++;
-        post({ items: [], loading: true });
+        post({ items: [], plan: undefined, loading: true });
       }
       dirty = true;
       if (!busy && !timer) timer = setTimeout(refresh, 1600);
@@ -75,13 +86,14 @@ const Observer = memo(function Observer({
           old,
           live,
           (partial) => {
-            if (live()) post({ items: turns(agent.key, partial.messages), loading: true });
+            if (live()) post({ items: turns(agent.key, partial.messages), plan: partial.plan, loading: true });
           },
         );
         if (live()) {
           old = data;
           post({
             items: turns(agent.key, data.messages),
+            plan: data.plan,
             loading: false,
             error: connected ? undefined : "실시간 연결 재시도 중",
           });
@@ -116,7 +128,7 @@ const Observer = memo(function Observer({
           else if (["replacement", "rewind", "subscription_restored"].includes(event.type)) later(true);
           else if (
             event.type.startsWith("turn_") ||
-            (event.type === "timeline" && ["user_message", "assistant_message"].includes(event.item.type))
+            (event.type === "timeline" && ["user_message", "assistant_message", "todo"].includes(event.item.type))
           )
             later();
         });
@@ -226,7 +238,7 @@ async function allRuns(call: Api, id?: string) {
   }
 }
 
-export type Tab = "log" | "runs" | "board";
+export type Tab = "log" | "runs" | "board" | "summary";
 export function JournalView({
   reference,
   call,
@@ -234,10 +246,8 @@ export function JournalView({
   runCursor,
   board,
   tab,
-  select,
 }: {
   tab: Tab;
-  select: (tab: Tab) => void;
   reference: WorkspaceRef;
   call: Api;
   openAgent?: (ref: AgentRef) => void;
@@ -268,8 +278,18 @@ export function JournalView({
   const [stage, choose] = useState("");
   const [limit, more] = useState(40);
   const [expanded, expand] = useState("");
+  const [mentions, toggleMentions] = useState(false);
   const [chat, show] = useState<AgentRef>();
   const [run, inspect] = useState<string>();
+  useEffect(() => {
+    search("");
+    choose("");
+    more(40);
+    expand("");
+    toggleMentions(false);
+    show(undefined);
+    inspect(undefined);
+  }, [tab]);
   const list = useQuery({
     queryKey: ["workboard-runs", reference.key, runCursor],
     queryFn: () => allRuns(call),
@@ -300,32 +320,21 @@ export function JournalView({
   const pending = agents.some((a) => !feeds[a.key] || feeds[a.key].loading);
   const errors = agents.filter((a) => feeds[a.key]?.error);
   const viewChat = chat && byKey.get(chat.key);
+  const automatic = tab === "summary" || (tab === "board" && !board);
+  const currentPlan = entries[0] ? feeds[entries[0].agent]?.plan : undefined;
+  const summary = automatic
+    ? overview(entries, currentPlan, list.data ?? [], pending || list.isLoading, !!errors.length || !!list.error)
+    : "";
+  const showTurns = !experiments || !!q || mentions;
+
   return (
     <>
       {agents.map((a) => (
         <Observer key={a.key} agent={a} update={update} schedule={schedule} />
       ))}
-      <View style={{ ...row, paddingHorizontal: 9, paddingVertical: 6, borderBottomWidth: 1, borderColor: c.border }}>
-        {(["log", "runs", "board"] as const).map((key, i) => (
-          <Button
-            key={key}
-            active={tab === key}
-            name={["대화 흐름", "실험 목록", "HTML 보드"][i]}
-            text={["흐름 " + entries.length, "실험 " + (list.data?.length ?? 0), "보드"][i]}
-            style={grow}
-            action={() => {
-              select(key);
-              show(undefined);
-              inspect(undefined);
-              expand("");
-              more(40);
-              choose("");
-              search("");
-            }}
-          />
-        ))}
-      </View>
-      {tab === "board" ? (
+      {automatic ? (
+        <Page key="automatic" source={summary} data={[]} />
+      ) : tab === "board" ? (
         board
       ) : viewChat ? (
         <Conversation
@@ -401,84 +410,88 @@ export function JournalView({
                   {list.isPending ? "실험 기록 확인 중…" : "해당하는 실행 기록이 없습니다."}
                 </Label>
               )}
-              <Label strong style={{ marginTop: 10 }}>
-                대화에서 언급된 실험 {results.length}
-              </Label>
-              <Label muted small>
-                키워드로 찾은 관련 대화입니다. 계획과 예시도 포함됩니다.
-              </Label>
+              {results.length > 0 && !q && (
+                <Button
+                  icon={mentions ? "ChevronUp" : "ChevronDown"}
+                  text={"관련 대화 " + results.length + "건"}
+                  action={() => toggleMentions(!mentions)}
+                />
+              )}
+              {showTurns && results.length > 0 && (
+                <Label muted small>
+                  대화에서 키워드로 찾았습니다. 예시나 계획도 포함될 수 있습니다.
+                </Label>
+              )}
             </>
           ) : (
-            <View style={row}>
-              <Label strong style={grow}>
-                {agents.length}개 대화 / 질문과 응답 {results.length}건
-              </Label>
-              <Label small muted>
-                {buildLabel}
-              </Label>
-            </View>
+            <Label small muted>
+              {agents.length}개 대화 / 질문 {results.length}건
+            </Label>
           )}
-          {!results.length && !pending && (
+          {!experiments && !results.length && !pending && (
             <Label muted>
               {q || experiments ? "일치하는 대화가 없습니다." : "첫 질문부터 이곳에 자동으로 표시합니다."}
             </Label>
           )}
-          {results.slice(0, limit).map((t) => {
-            const agent = byKey.get(t.agent)!;
-            const opened = expanded === t.key;
-            const last = t.answers.at(-1);
-            const focus = previewText(t, q);
-            return (
-              <View key={t.key} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: opened }}
-                  onPress={() => expand(opened ? "" : t.key)}
-                  style={{ gap: 6 }}
-                >
-                  <View style={row}>
-                    <AgentName agent={agent} />
-                    <Label muted small>
-                      {when(t.at)}
-                    </Label>
-                  </View>
-                  <Label strong lines={opened ? undefined : 2}>
-                    {opened ? t.prompt : snippet(t.prompt)}
-                  </Label>
-                  {!opened && focus && (
-                    <Label muted lines={3}>
-                      {snippet(focus)}
-                    </Label>
-                  )}
-                  <View style={{ ...row, flexWrap: "wrap" }}>
-                    {experiments &&
-                      t.stages.map((s) => (
-                        <Label key={s} small style={{ color: c.accent }}>
-                          {stages[s]}
-                        </Label>
-                      ))}
-                    <Label small muted>
-                      {opened ? "접기" : last ? "응답 " + t.answers.length + "개 펼치기" : "응답 대기"}
-                    </Label>
-                  </View>
-                </Pressable>
-                {opened && (
-                  <>
-                    <Button icon="MessagesSquare" text="원본 대화" action={() => show(agent)} />
-                    {t.answers.map((m) => (
-                      <View key={m.seq} style={{ borderLeftWidth: 2, borderColor: c.border, paddingLeft: 8, gap: 4 }}>
-                        <Label small muted>
-                          {when(m.at)}
-                        </Label>
-                        <Label>{m.text}</Label>
+          {showTurns &&
+            results.slice(0, limit).map((t) => {
+              const agent = byKey.get(t.agent)!;
+              const opened = expanded === t.key;
+              const last = t.answers.at(-1);
+              const focus = q ? previewText(t, q) : "";
+              return (
+                <View key={t.key} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: opened }}
+                    onPress={() => expand(opened ? "" : t.key)}
+                    style={{ gap: 6 }}
+                  >
+                    {(agents.length > 1 || opened) && (
+                      <View style={row}>
+                        <AgentName agent={agent} />
                       </View>
-                    ))}
-                  </>
-                )}
-              </View>
-            );
-          })}
-          {results.length > limit && (
+                    )}
+                    <View style={{ ...row, alignItems: "flex-start" }}>
+                      <Label strong={opened} style={grow} lines={opened ? undefined : 2}>
+                        {opened ? t.prompt : snippet(t.prompt)}
+                      </Label>
+                      <Label small muted>
+                        {new Date(t.at).toLocaleTimeString("ko-KR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: false,
+                        })}
+                      </Label>
+                    </View>
+                    {!!q && !opened && focus && (
+                      <Label muted lines={2}>
+                        {snippet(focus)}
+                      </Label>
+                    )}
+                    {opened && (
+                      <Label small muted>
+                        {when(t.at)} / {last ? "응답 " + t.answers.length + "개" : "응답 대기"}
+                      </Label>
+                    )}
+                  </Pressable>
+                  {opened && (
+                    <>
+                      <Button icon="MessagesSquare" text="원본 대화" action={() => show(agent)} />
+                      {t.answers.map((m) => (
+                        <View key={m.seq} style={{ borderLeftWidth: 2, borderColor: c.border, paddingLeft: 8, gap: 4 }}>
+                          <Label small muted>
+                            {when(m.at)}
+                          </Label>
+                          <Label>{m.text}</Label>
+                        </View>
+                      ))}
+                    </>
+                  )}
+                </View>
+              );
+            })}
+          {showTurns && results.length > limit && (
             <Button text={"이전 기록 더 보기 (" + (results.length - limit) + ")"} action={() => more(limit + 40)} />
           )}
         </ScrollView>
