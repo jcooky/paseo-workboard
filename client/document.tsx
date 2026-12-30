@@ -1,0 +1,559 @@
+import { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRpc, type WorkspaceRef } from "@getpaseo/plugin/client";
+import { Icon, copyText } from "@getpaseo/plugin/client/ui";
+import { boardRpc } from "../shared/rpc";
+import type { Action, Result, Stamp, Signal, Draft } from "../shared/protocol";
+import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
+import { Page } from "./frame";
+
+type Mode = "view" | "targets" | "legacy" | "edit" | "history" | "project";
+const stub =
+  '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>작업에 맞게 이 화면을 바꿔 보세요.</p>\n</main>';
+const empty: Signal[] = [];
+type Api = (op: Action) => Promise<Result>;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const stamp = (value: string) => new Date(value).toLocaleString();
+function Source({ text }: { text: string }) {
+  const { colors: c, fontSize } = useTheme();
+  return (
+    <Text
+      selectable
+      style={{
+        color: c.foreground,
+        fontFamily: "monospace",
+        fontSize: fontSize?.sm ?? 12,
+        backgroundColor: c.surface1,
+        padding: 10,
+      }}
+    >
+      {text}
+    </Text>
+  );
+}
+function Hint({ text }: { text: string }) {
+  const { colors: c } = useTheme();
+  return (
+    <Label small style={{ color: c.statusWarning, padding: 9 }}>
+      {text}
+    </Label>
+  );
+}
+
+function History({
+  call,
+  back,
+  head,
+  refresh,
+  callKey,
+}: {
+  callKey: string;
+  call: Api;
+  back: () => void;
+  head: number;
+  refresh: () => Promise<void>;
+}) {
+  const { colors: c } = useTheme();
+  const [before, older] = useState<number>();
+  const [choice, select] = useState<Stamp | Draft>();
+  const [confirm, ask] = useState(false);
+  const list = useQuery({
+    queryKey: ["history", callKey, head, before],
+    queryFn: () => call({ op: "history", before, limit: 20 }),
+    staleTime: 0,
+  });
+  const detail = useQuery({
+    queryKey: ["compare", callKey, head, choice],
+    enabled: !!choice,
+    queryFn: async () => {
+      if (!choice) return null;
+      const isDraft = "id" in choice;
+      const orig = await call(isDraft ? { op: "read", draft: choice.id } : { op: "read", version: choice.version });
+      const diff = await call({
+        op: "diff",
+        from: isDraft ? choice.base : choice.version === head ? choice.parent : choice.version,
+        to: head,
+      });
+      return { ...orig, diff: diff.diff };
+    },
+  });
+  const restore = useMutation({
+    mutationFn: async (v: number) => {
+      const result = await call({ op: "restore", base: head, version: v, reason: "이력에서 복원" });
+      await refresh();
+      if (result.conflict) throw Error(result.conflict);
+      back();
+    },
+  });
+  const rows = list.data?.versions ?? [];
+  return (
+    <>
+      <Top
+        title={choice ? "변경 비교" : "수정 이력"}
+        back={
+          choice
+            ? () => {
+                select(undefined);
+                ask(false);
+                restore.reset();
+              }
+            : back
+        }
+      />
+      <ScrollView contentContainerStyle={{ gap: 10, padding: 12 }}>
+        {(list.error || detail.error || restore.error) && (
+          <Hint text={errorText(list.error || detail.error || restore.error)} />
+        )}
+        {choice ? (
+          <>
+            <Label strong>{choice.reason}</Label>
+            <Label muted small>
+              {choice.author} / {stamp(choice.at)}
+            </Label>
+            {"id" in choice ? (
+              <Hint text={choice.cause + " / 초안 " + choice.id} />
+            ) : (
+              choice.version !== head && (
+                <Button
+                  icon="History"
+                  text={confirm ? "새 버전으로 복원 확인" : "v" + choice.version + " 복원"}
+                  disabled={restore.isPending}
+                  action={() => (confirm ? restore.mutate(choice.version) : ask(true))}
+                />
+              )
+            )}
+            {detail.data && (
+              <>
+                <Label strong>
+                  {"id" in choice
+                    ? "편집 시작 후 바뀐 내용"
+                    : choice.version === head
+                      ? "직전 버전에서 바뀐 내용"
+                      : "현재 버전과의 차이"}
+                </Label>
+                <Source text={detail.data.diff ?? ""} />
+                <Label strong>{"id" in choice ? "저장되지 않은 초안" : "원본 HTML"}</Label>
+                <Source text={detail.data.html ?? ""} />
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {!before &&
+              list.data?.drafts?.map((d) => (
+                <Pressable
+                  key={d.id}
+                  onPress={() => select(d)}
+                  accessibilityRole="button"
+                  style={{ backgroundColor: c.surface1, padding: 9, borderRadius: 8 }}
+                >
+                  <Label strong>
+                    충돌 초안 {d.id} / {d.target ? "#" + d.target : "전체"}
+                  </Label>
+                  <Label small muted>
+                    {d.cause}
+                  </Label>
+                </Pressable>
+              ))}
+            {rows.map((v) => (
+              <Pressable
+                key={v.version}
+                onPress={() => select(v)}
+                accessibilityRole="button"
+                style={{ borderBottomWidth: 1, borderColor: c.border, gap: 4, paddingVertical: 8 }}
+              >
+                <Label strong>
+                  v{v.version} {v.target ? "#" + v.target : "전체"} {v.reason}
+                </Label>
+                <Label small muted>
+                  {v.author}
+                </Label>
+                <Label small muted>
+                  {stamp(v.at)}
+                  {v.base !== v.parent ? " / v" + v.base + "에서 병합" : ""}
+                </Label>
+              </Pressable>
+            ))}
+            {!rows.length && !list.isPending && <Label muted>저장된 버전이 없습니다.</Label>}
+            {rows.length > 0 && rows[rows.length - 1].version > 1 && (
+              <Button text="이전 버전" action={() => older(rows[rows.length - 1].version)} />
+            )}
+            {!!before && <Button text="최신 버전" action={() => older(undefined)} />}
+          </>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+function Project({
+  call,
+  back,
+  refresh,
+  callKey,
+}: {
+  call: Api;
+  back: () => void;
+  refresh: () => Promise<void>;
+  callKey: string;
+}) {
+  const [history, set] = useState(false);
+  const [choice, select] = useState<"export" | "import">();
+  const info = useQuery({
+    queryKey: ["project", callKey],
+    queryFn: () => call({ op: "project", action: "status" }),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const save = useMutation({
+    mutationFn: async (action: "export" | "import") => {
+      const response = await call({
+        op: "project",
+        action,
+        base: info.data?.version,
+        token: info.data?.token,
+        history,
+      });
+      if (response.conflict) throw Error(response.conflict);
+      await refresh();
+      await info.refetch();
+      return response;
+    },
+    onSettled: () => select(undefined),
+  });
+  return (
+    <>
+      <Top title="프로젝트 파일" back={back} />
+      <ScrollView contentContainerStyle={{ gap: 12, padding: 14 }}>
+        <Label strong>.paseo-workboard/board.html</Label>
+        <Label muted>선택한 작업공간 폴더에 저장합니다. 코드와 함께 Git에 추가하기 전 내용을 확인하세요.</Label>
+        {(info.error || save.error) && <Hint text={errorText(info.error || save.error)} />}
+        {info.data && (
+          <>
+            <Label small>
+              보드 v{info.data.version} / {info.data.file ? "기존 파일 있음" : "파일 없음"}
+            </Label>
+            <Button
+              icon={history ? "SquareCheck" : "Square"}
+              text="전체 HTML 이력 포함"
+              action={() => {
+                set(!history);
+                select(undefined);
+              }}
+              disabled={save.isPending}
+            />
+            {history && (
+              <Hint text="history.jsonl에 과거 내용과 작성자 ID가 포함됩니다. 전체 이력 가져오기는 빈 보드에서만 가능합니다." />
+            )}
+            <Label small muted>
+              실시간 수치와 충돌 초안은 로컬에 남습니다. 가져온 HTML의 스크립트가 격리된 화면에서 실행됩니다.
+            </Label>
+            {choice ? (
+              <>
+                <Hint
+                  text={
+                    choice === "import"
+                      ? "신뢰하는 HTML인지 확인하세요. 보드에 가져올까요?"
+                      : info.data.file
+                        ? "기존 프로젝트 파일을 교체할까요?"
+                        : "프로젝트에 파일을 쓸까요?"
+                  }
+                />
+                <Button text="확인" active action={() => save.mutate(choice)} disabled={save.isPending} />
+                <Button text="취소" action={() => select(undefined)} disabled={save.isPending} />
+              </>
+            ) : (
+              <>
+                <Button
+                  text="내보내기"
+                  icon="Upload"
+                  active
+                  action={() => select("export")}
+                  disabled={!info.data.version}
+                />
+                <Button text="가져오기" icon="Download" action={() => select("import")} disabled={!info.data.file} />
+              </>
+            )}
+          </>
+        )}
+        <Button
+          text="파일 상태 새로고침"
+          action={() => {
+            select(undefined);
+            save.reset();
+            void info.refetch();
+          }}
+          disabled={save.isPending}
+        />
+        {!!save.data && <Label>{save.data.summary}</Label>}
+      </ScrollView>
+    </>
+  );
+}
+
+export function Document({
+  reference,
+  title,
+  spaces,
+  legacy,
+}: {
+  reference: WorkspaceRef;
+  title: string;
+  spaces?: () => void;
+  legacy: React.ReactNode;
+}) {
+  const { colors: c } = useTheme();
+  const rpc = useRpc(boardRpc);
+  const call: Api = async (action) =>
+    JSON.parse(await rpc({ workspaceId: reference.id, request: JSON.stringify(action) }));
+  const cache = useQueryClient();
+  const key = ["workboard-v2", reference.key];
+  const [mode, setMode] = useState<Mode>("view");
+  const [draft, setDraft] = useState("");
+  const [base, setBase] = useState(0);
+  const [target, setTarget] = useState("");
+  const [selected, note] = useState("");
+  const [reason, describe] = useState("");
+  const [preview, showPreview] = useState(false);
+  const [conflict, warn] = useState<Result>();
+  const state = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const previous = cache.getQueryData<Result>(key);
+      const current: Result = JSON.parse(
+        await rpc({ workspaceId: reference.id, request: JSON.stringify({ op: "data" }), since: previous?.cursor }),
+      );
+      return { ...current, data: current.data ?? previous?.data ?? empty };
+    },
+    refetchInterval: mode === "view" ? 3000 : false,
+    retry: 1,
+  });
+  const head = state.data?.version ?? 0;
+  const doc = useQuery({
+    queryKey: [...key, head],
+    enabled: !!head,
+    staleTime: Infinity,
+    queryFn: () => call({ op: "read", version: head }),
+  });
+  const live = state.data?.data ?? empty;
+  const refresh = () => cache.invalidateQueries({ queryKey: key, exact: true });
+  const start = (content: string, id = "", from = head) => {
+    setTarget(id);
+    setDraft(content);
+    setBase(from);
+    describe("");
+    warn(undefined);
+    showPreview(false);
+    setMode("edit");
+  };
+  function back() {
+    setMode("view");
+    save.reset();
+    void refresh();
+  }
+  const save = useMutation({
+    mutationFn: async () => {
+      const edit = { base, html: draft, reason: reason.trim() || "HTML 편집" };
+      const res = await call(target ? { op: "patch", target, ...edit } : { op: "write", ...edit });
+      if (res.conflict) {
+        warn(res);
+        await refresh();
+        return;
+      }
+      back();
+    },
+  });
+  if (mode === "targets")
+    return (
+      <>
+        <Top title="편집 영역" back={back} />
+        <ScrollView contentContainerStyle={{ gap: 12, padding: 12 }}>
+          <Label small muted>
+            요청을 복사해 담당 에이전트에게 전달하세요. 형제 요소에 서로 다른 ID를 주면 동시에 편집할 수 있습니다.
+          </Label>
+          {!doc.data?.ids?.length && <Label>HTML에 명시적인 닫는 태그와 고유한 id를 추가하세요.</Label>}
+          {doc.data?.ids?.map((id) => (
+            <View key={id} style={{ ...row, flexWrap: "wrap" }}>
+              <Label strong style={grow}>
+                #{id}
+              </Label>
+              <Button
+                icon="Copy"
+                text="요청 복사"
+                name={id + " 요청 복사"}
+                action={async () => {
+                  try {
+                    await copyText(
+                      "Workboard에서 #" +
+                        id +
+                        " 요소만 맡아 주세요. 최신 버전을 읽고 workboard_patch로 내부 HTML을 수정하세요. 충돌하면 두 변경을 보존하고 필요하면 독립된 ID를 제안하세요.",
+                    );
+                    note("#" + id + " 요청을 복사했습니다.");
+                  } catch (e) {
+                    note(errorText(e));
+                  }
+                }}
+              />
+              <Button
+                icon="Code"
+                name={id + " 편집"}
+                action={async () => {
+                  try {
+                    const item = await call({ op: "read", target: id, version: head });
+                    start(item.html ?? "", id, item.version);
+                  } catch (e) {
+                    note(errorText(e));
+                  }
+                }}
+              />
+            </View>
+          ))}
+          {!!selected && <Label small>{selected}</Label>}
+        </ScrollView>
+      </>
+    );
+  if (mode === "legacy")
+    return (
+      <>
+        <Top title="대화 및 기존 보드" back={back} />
+        <View style={grow}>{legacy}</View>
+      </>
+    );
+  if (mode === "history")
+    return <History callKey={reference.key} call={call} head={head} refresh={refresh} back={back} />;
+  if (mode === "project") return <Project callKey={reference.key} call={call} refresh={refresh} back={back} />;
+  if (mode === "edit")
+    return (
+      <>
+        <Top title={(target ? "#" + target : "편집") + " v" + base} back={back}>
+          <Button
+            icon={preview ? "Code" : "Eye"}
+            name={preview ? "소스" : "미리보기"}
+            action={() => showPreview(!preview)}
+          />
+          <Button
+            active
+            text="저장"
+            disabled={save.isPending || (!target && !draft.trim()) || !!conflict}
+            action={() => save.mutate()}
+          />
+        </Top>
+        {save.error && <Hint text={errorText(save.error)} />}
+        {conflict && (
+          <ScrollView style={{ maxHeight: 240 }} contentContainerStyle={{ gap: 6, padding: 8 }}>
+            <Hint text={conflict.conflict + " " + conflict.advice} />
+            <Source text={conflict.diff ?? ""} />
+            <Button
+              text="초안을 이력에 남기고 최신 문서 열기"
+              disabled={!doc.data?.html || doc.data.version !== head || head === base}
+              action={() => start(doc.data?.html ?? "")}
+            />
+          </ScrollView>
+        )}
+        {preview ? (
+          <Page source={draft} data={live} />
+        ) : (
+          <View style={{ flex: 1, padding: 8, gap: 8 }}>
+            {!!target && (
+              <Label small muted>
+                #{target} 안쪽 HTML만 수정합니다. 미리보기에는 이 영역만 표시됩니다.
+              </Label>
+            )}
+            <Field placeholder="변경 이유" maxLength={240} value={reason} onChangeText={describe} />
+            <Field
+              placeholder="HTML"
+              value={draft}
+              onChangeText={setDraft}
+              autoCapitalize="none"
+              autoCorrect={false}
+              multiline
+              style={{ flex: 1, fontFamily: "monospace", fontSize: 13 }}
+            />
+          </View>
+        )}
+      </>
+    );
+  return (
+    <>
+      <View
+        style={{
+          ...row,
+          paddingHorizontal: 8,
+          paddingVertical: 5,
+          borderBottomWidth: 1,
+          borderColor: c.border,
+          gap: 2,
+          flexWrap: "wrap",
+        }}
+      >
+        <Pressable
+          style={{ ...row, ...grow, minWidth: 58, minHeight: 32 }}
+          onPress={spaces}
+          disabled={!spaces}
+          accessibilityRole={spaces ? "button" : "header"}
+          accessibilityLabel={spaces ? "작업공간 전환" : title}
+        >
+          <Label lines={1} strong style={{ flexShrink: 1 }}>
+            {title}
+          </Label>
+          {spaces && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={13} />}
+        </Pressable>
+        <Button icon="MessagesSquare" name="대화 및 기존 보드" action={() => setMode("legacy")} />
+        <Button
+          icon="Scan"
+          name="편집 영역"
+          action={() => {
+            note("");
+            setMode("targets");
+          }}
+          disabled={!head || !doc.data}
+        />
+        <Button
+          icon="Code"
+          name="HTML 편집"
+          disabled={state.isPending || !!state.error || (!!head && !doc.data)}
+          action={() => start(doc.data?.html ?? stub)}
+        />
+        <Button icon="History" text={"v" + head} name="수정 이력" action={() => setMode("history")} />
+        <Button icon="GitBranch" name="프로젝트 파일" action={() => setMode("project")} />
+      </View>
+      {(state.error || doc.error) && (
+        <>
+          <Hint text={errorText(state.error || doc.error)} />
+          <Button
+            text="다시 시도"
+            action={() => {
+              void refresh();
+              if (head) void doc.refetch();
+            }}
+          />
+        </>
+      )}
+      {doc.data?.html ? (
+        <Page source={doc.data.html} data={live} />
+      ) : (
+        !state.error &&
+        !doc.error &&
+        (state.isPending || head > 0 ? (
+          <Label small muted style={{ padding: 16 }}>
+            보드를 읽는 중…
+          </Label>
+        ) : (
+          <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }}>
+            <Label strong style={{ fontSize: 17, lineHeight: 26 }}>
+              빈 Workboard
+            </Label>
+            <Label muted>에이전트에게 지금 작업에 맞는 보드를 만들어 달라고 요청하세요.</Label>
+            <View style={{ backgroundColor: c.surface1, padding: 12, borderRadius: 10 }}>
+              <Label>“지금까지 논의한 내용을 Workboard에 정리하고, 실행 중인 실험은 진행률이 보이게 해 줘.”</Label>
+            </View>
+            <Button text="직접 HTML 작성" icon="Code" active action={() => start(stub)} />
+            <Button text="프로젝트에서 가져오기" icon="GitBranch" action={() => setMode("project")} />
+            <Button text="대화 및 기존 보드" icon="MessagesSquare" action={() => setMode("legacy")} />
+          </ScrollView>
+        ))
+      )}
+    </>
+  );
+}

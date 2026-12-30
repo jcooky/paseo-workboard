@@ -1,0 +1,196 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { Store } from "./state.ts";
+import { project } from "./project.ts";
+import { part } from "./document.ts";
+import { parseAction } from "../shared/protocol.ts";
+
+const html = '<main id="page"><section id="a">one</section><section id="b">two</section></main>';
+const start = { op: "write", reason: "init", base: 0, html } as const;
+const change = { op: "patch", reason: "edit", base: 1, target: "a", html: "changed" } as const;
+function temp(t: test.TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "paseo-workboard-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+function fixture(t: test.TestContext) {
+  const db = new Store(":memory:");
+  t.after(() => db.close());
+  db.edit("ws", "author", start);
+  return db;
+}
+test("separate static IDs merge and preserve the unmodified source", (t) => {
+  const store = fixture(t);
+  store.edit("ws", "a", change);
+  const saved = store.edit("ws", "b", { ...change, target: "b", html: "B" });
+  assert.equal(saved.version, 3);
+  assert.equal(store.read("ws").html, html.replace("one", "changed").replace("two", "B"));
+  assert.equal(store.read("ws").parent, 2);
+  assert.equal(store.read("ws").base, 1);
+  assert.equal(store.read("ws", 1).html, html);
+  assert.equal(store.head("other"), 0);
+});
+test("same region, enclosing region, and whole document conflicts retain the losing draft", (t) => {
+  const store = fixture(t);
+  store.edit("ws", "A", change);
+  for (const edit of [
+    { ...change, html: "B" },
+    { ...change, target: "page", html: "whole" },
+    { ...start, base: 1, html: "replacement" },
+  ] as const) {
+    const res = store.edit("ws", "B", edit);
+    assert(res.conflict);
+    assert(res.advice?.includes("ID"));
+    assert(res.diff?.includes("changed"));
+    assert.equal(store.readDocument("ws", { op: "read", draft: res.draft!.id }).html, edit.html);
+    assert.throws(() => store.readDocument("else", { op: "read", draft: res.draft!.id }));
+  }
+  assert.equal(store.head("ws"), 2);
+  assert.equal(store.history("ws").drafts?.length, 3);
+});
+test("rejected edits roll back, removed targets conflict, and script text is not parsed as markup", (t) => {
+  const store = fixture(t);
+  assert.throws(() => store.edit("ws", "A", { ...change, html: '<h3 id="b">dup</h3>' }), /중복/);
+  assert.throws(() => store.edit("ws", "A", { ...change, html: "</section>outside" }));
+  assert.throws(() => store.edit("ws", "A", { ...change, base: 10 }));
+  assert.equal(store.head("ws"), 1);
+  store.edit("ws", "a", {
+    ...start,
+    base: 1,
+    html: '<script>let s=\'<p id="a">text</p>\'</script><div id="x">한글</div>',
+  });
+  assert(store.edit("ws", "agent", change).conflict);
+  assert.equal(part(store.read("ws").html, "x").content, "한글");
+});
+test("restore makes a new head, diff and history pagination preserve intervening work", (t) => {
+  const store = fixture(t);
+  store.edit("ws", "a", change);
+  const restored = store.edit("ws", "b", { op: "restore", base: 2, version: 1, reason: "reset" });
+  assert.equal(restored.version, 3);
+  assert.equal(store.read("ws").html, html);
+  assert.notEqual(store.read("ws", 2).html, html);
+  assert(store.run("ws", "u", { op: "diff", from: 2 }).diff?.includes("changed"));
+  assert.deepEqual(
+    store.history("ws", 3, 1).versions?.map((x) => x.version),
+    [2],
+  );
+});
+test("streamed job samples use independent versions, retain prior values and reject stale writes", (t) => {
+  const store = fixture(t);
+  const sample = { op: "publish", base: 0, channel: "train", json: '{"step":1}' } as const;
+  store.publish("ws", "job", sample);
+  store.publish("ws", "job", { ...sample, base: 1, json: '{"step":2}' });
+  assert(store.publish("ws", "stale", sample).conflict);
+  assert.equal(store.head("ws"), 1);
+  assert.equal(store.cursor("ws"), 2);
+  assert.equal(store.cursor("else"), 0);
+  assert.deepEqual(store.data("ws").data?.[0].value, { step: 2 });
+  assert.deepEqual(store.data("ws", "train", 1).data?.[0].value, { step: 1 });
+  assert.deepEqual(store.data("else").data, []);
+  assert.throws(() => parseAction({ ...sample, channel: "../bad" }));
+  assert.throws(() => store.publish("ws", "bad", { ...sample, base: 2, json: "invalid" }));
+});
+test("two independent Node processes commit concurrently against a real SQLite file", async (t) => {
+  const dir = temp(t);
+  const file = join(dir, "real.sqlite");
+  const store = new Store(file);
+  t.after(() => store.close());
+  for (const ws of ["disjoint", "overlap"]) {
+    store.edit(ws, "initial", start);
+    const barrier = join(dir, ws);
+    const run = async (agent: string, target: string) => {
+      const src = `import {Store} from ${JSON.stringify(new URL("./state.ts", import.meta.url).href)};
+     const s=new Store(process.argv[1]);const base=s.head(process.argv[2]);
+     const {writeFileSync,existsSync}=await import("node:fs");
+     const signal=process.argv[5];writeFileSync(signal+process.argv[3],"ok");
+     const until=Date.now()+10000;
+     while(!existsSync(signal+"Alice")||!existsSync(signal+"Bob")){
+       if(Date.now()>until)throw Error("Barrier timed out");
+       await new Promise(r=>setTimeout(r,10));
+     }
+     console.log(JSON.stringify(s.edit(process.argv[2],process.argv[3],{op:"patch",base,reason:"test",target:process.argv[4],html:process.argv[3]})));s.close();`;
+      const result = await promisify(execFile)(process.execPath, [
+        "--input-type=module",
+        "-e",
+        src,
+        file,
+        ws,
+        agent,
+        target,
+        barrier,
+      ]);
+      return JSON.parse(result.stdout);
+    };
+    const results = await Promise.all([run("Alice", "a"), run("Bob", ws === "overlap" ? "a" : "b")]);
+    assert.equal(results.filter((x) => x.conflict).length, ws === "overlap" ? 1 : 0);
+    assert.equal(store.head(ws), ws === "overlap" ? 2 : 3);
+    if (ws === "disjoint") assert.equal(store.read(ws).html, html.replace("one", "Alice").replace("two", "Bob"));
+  }
+});
+test("Git commit with code, fresh checkout and archive re-import preserve every HTML version", (t) => {
+  const dir = temp(t),
+    store = fixture(t);
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    });
+  git("init", "-q");
+  writeFileSync(join(dir, "code.txt"), "example");
+  store.edit("ws", "a", change);
+  store.publish("ws", "a", { op: "publish", channel: "test", base: 0, json: "1" });
+  function transfer(ws: string, root: string, action: "import" | "export", history: boolean) {
+    const { token, version } = project(store, ws, "a", root, { op: "project", action: "status" });
+    return project(store, ws, "a", root, { op: "project", action, history, token, base: version });
+  }
+  transfer("ws", dir, "export", true);
+  git("add", "--", "code.txt", ".paseo-workboard");
+  git(
+    "-c",
+    "user.name=Local Test",
+    "-c",
+    "user.email=local@example.invalid",
+    "commit",
+    "-qm",
+    "save code with workboard",
+  );
+  assert.deepEqual(git("ls-tree", "--name-only", "-r", "HEAD").trim().split("\n"), [
+    ".paseo-workboard/board.html",
+    ".paseo-workboard/history.jsonl",
+    "code.txt",
+  ]);
+  const next = temp(t);
+  git("clone", "--quiet", dir, next);
+  transfer("clone", next, "import", true);
+  assert.deepEqual(store.read("clone"), store.read("ws"));
+  assert.deepEqual(store.read("clone", 1), store.read("ws", 1));
+  assert.equal(store.data("clone").data?.length, 0);
+  assert.throws(() => transfer("clone", next, "import", true));
+  transfer("html", next, "import", false);
+  assert.equal(store.read("html").html, store.read("ws").html);
+  assert.equal(store.head("html"), 1);
+});
+test("file changes and symlinks never silently replace the project copy", (t) => {
+  const dir = temp(t),
+    store = fixture(t),
+    status = { op: "project", action: "status" } as const;
+  const token = project(store, "ws", "a", dir, status).token;
+  const entry = { op: "project", action: "export", token, base: 1 } as const;
+  project(store, "ws", "a", dir, entry);
+  const dest = join(dir, ".paseo-workboard", "board.html");
+  writeFileSync(dest, "new");
+  assert(project(store, "ws", "a", dir, entry).conflict);
+  assert.equal(readFileSync(dest, "utf8"), "new");
+  rmSync(dest);
+  symlinkSync(join(dir, "outside"), dest);
+  assert.throws(() => project(store, "ws", "a", dir, status));
+  const other = temp(t);
+  symlinkSync(dir, join(other, ".paseo-workboard"));
+  assert.throws(() => project(store, "ws", "a", other, status));
+});

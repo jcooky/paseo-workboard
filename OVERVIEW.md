@@ -1,5 +1,5 @@
-Workboard shows conversations, research cards, checklists, agent plans and notes for each Paseo workspace. Open Workboard in the Command Center for an Explorer panel, or select Workboard in Settings → Sidebar → Sidebar view.
+Workboard shows a shared, agent-authored HTML document in the sidebar or Explorer. Humans and agents can edit the whole page or the contents of a static element ID. Saves create local revisions. Overlapping changes return a diff and a recoverable draft. Separate JSON channels update a running job display without changing the HTML.
 
-Use the sliders button to rename, hide, reorder or add sections. Bookmark a conversation to create a research card linked to the original chat. A manual checklist has its own progress bar. The agent plan shows the last todo event in the latest timeline page and listens for updates.
+Use Paseo 0.22.3 or later, npm and a Node.js runtime with node:sqlite. The installation builds offline React and Tailwind assets. The plugin attaches tools to supported agent sessions. Open Workboard in Command Center or select it under Settings → Sidebar.
 
-Requires Paseo 0.22.3 or newer. The plugin runs in the client, reads workspace and agent state and saves cards and layout as workspace metadata visible to authorized collaborators. It uses Paseo's chat viewer. It has no backend, external analytics, account requirements or access to the Progress log.
+The server stores HTML history, drafts and samples in SQLite under the daemon user's local state directory. Reviewed HTML runs in an isolated frame with no external network origins. Project import and export read and write .paseo-workboard/board.html and optionally history.jsonl. History includes authors and prior content. Export does not stage, commit or push files.

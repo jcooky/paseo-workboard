@@ -1,0 +1,91 @@
+import { z } from "zod";
+
+export const LIMIT = 256 * 1024;
+const version = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+const base = version.describe("Version you read. Use 0 only for the first save.");
+const reason = z.string().trim().min(1).max(240);
+const target = z
+  .string()
+  .min(1)
+  .max(120)
+  .regex(/^[^\s#]+$/)
+  .describe("Unique static element id, without #");
+const html = z.string().max(LIMIT);
+const channel = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/);
+export const ops = {
+  read: z.object({
+    version: version.optional(),
+    target: target.optional(),
+    draft: version.positive().optional(),
+    guide: z.boolean().optional(),
+  }),
+  write: z.object({ base, reason, html }),
+  patch: z.object({
+    base,
+    reason,
+    target,
+    html: html.describe("Replacement inner HTML, without the enclosing element"),
+  }),
+  history: z.object({ before: version.optional(), limit: z.number().int().min(1).max(50).optional() }),
+  diff: z.object({ from: version, to: version.optional() }),
+  restore: z.object({ base, reason, version: version.positive() }),
+  publish: z.object({
+    channel,
+    base: version.describe("Channel version, independent of HTML"),
+    json: z.string().max(16384),
+  }),
+  data: z.object({ channel: channel.optional(), version: version.optional() }),
+  project: z.object({
+    action: z.enum(["status", "export", "import"]),
+    base: version.optional(),
+    token: z.string().max(100).optional(),
+    history: z.boolean().optional(),
+    reason: reason.optional(),
+  }),
+};
+export type Name = keyof typeof ops;
+export type Action = { [K in Name]: { op: K } & z.infer<(typeof ops)[K]> }[Name];
+export type Stamp = {
+  version: number;
+  parent: number;
+  base: number;
+  at: string;
+  author: string;
+  reason: string;
+  target: string;
+};
+export type Draft = {
+  id: number;
+  base: number;
+  head: number;
+  at: string;
+  author: string;
+  reason: string;
+  target: string;
+  cause: string;
+};
+export type Signal = { channel: string; version: number; at: string; author: string; value: unknown };
+export type Result = {
+  version: number;
+  html?: string;
+  author?: string;
+  at?: string;
+  ids?: string[];
+  summary?: string;
+  versions?: Stamp[];
+  drafts?: Draft[];
+  draft?: Draft;
+  diff?: string;
+  conflict?: string;
+  advice?: string;
+  cursor?: number;
+  data?: Signal[];
+  token?: string;
+  file?: boolean;
+  history?: boolean;
+  guide?: string;
+};
+export function parseAction(input: unknown): Action {
+  const { op } = z.object({ op: z.enum(Object.keys(ops) as [Name, ...Name[]]) }).parse(input);
+  return { ...ops[op].parse(input), op } as Action;
+}

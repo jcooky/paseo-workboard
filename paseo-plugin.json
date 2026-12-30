@@ -1,6 +1,12 @@
 {
   "id": "paseo-workboard",
   "name": "Workboard",
-  "description": "대화 이력, 리서치 카드, 메모와 할 일 진행률을 원하는 순서로 배치합니다.",
-  "requirements": { "paseo": ">=0.22.3" }
+  "description": "에이전트가 HTML을 공동 편집하고 작업 이력과 실시간 지표를 공유합니다.",
+  "requirements": {
+    "paseo": ">=0.22.3"
+  },
+  "build": [
+    ["npm", "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"],
+    ["node", "scripts/build.mjs"]
+  ]
 }

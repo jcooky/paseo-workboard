@@ -13,6 +13,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { editable, readBoard, type Change } from "../shared/board";
 import { Button, Field, grow, Label, row, SectionBox, ThemeContext, Top, useTheme } from "./ui";
 import { Chats, Conversation, Workspaces } from "./history";
+import { Document } from "./document";
 import { Plan } from "./tasks";
 import { Cards } from "./cards";
 import { Customize, Editor, type Draft } from "./editors";
@@ -24,7 +25,7 @@ type Props = {
   openAgent?: (ref: AgentRef) => void;
   switchWorkspace?: (ref: WorkspaceRef) => void;
 };
-function Board({ reference, openAgent, active, switchWorkspace }: Props) {
+function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
   const { colors: c, fontSize } = useTheme();
   const paseo = usePaseo();
   const workspace = useWorkspace(reference, (ws) => ({ title: ws.title || ws.name, metadata: ws.metadata }));
@@ -217,6 +218,31 @@ function Board({ reference, openAgent, active, switchWorkspace }: Props) {
           })}
       </ScrollView>
     </>
+  );
+}
+
+function Board(props: Props) {
+  const [switching, setSwitch] = useState(false);
+  const title = useWorkspace(props.reference, (w) => w.title || w.name);
+  const select = props.switchWorkspace;
+  if (switching && select)
+    return (
+      <Workspaces
+        current={props.reference}
+        select={(ws) => {
+          setSwitch(false);
+          select(ws);
+        }}
+        back={() => setSwitch(false)}
+      />
+    );
+  return (
+    <Document
+      reference={props.reference}
+      title={title || "Workboard"}
+      spaces={select ? () => setSwitch(true) : undefined}
+      legacy={<LegacyBoard {...props} />}
+    />
   );
 }
 
