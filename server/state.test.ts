@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, symlinkSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
+import { managedRoot } from "./workspace.ts";
 import { Store } from "./state.ts";
 import { project } from "./project.ts";
 import { part } from "./document.ts";
@@ -193,4 +194,17 @@ test("file changes and symlinks never silently replace the project copy", (t) =>
   const other = temp(t);
   symlinkSync(dir, join(other, ".paseo-workboard"));
   assert.throws(() => project(store, "ws", "a", other, status));
+});
+
+test("projectless fallback only accepts a real managed directory for this id", (t) => {
+  const home = temp(t),
+    id = "wks_0123456789abcdef";
+  const dir = join(home, "workspaces", id);
+  assert.equal(managedRoot(id, home), null);
+  mkdirSync(dir, { recursive: true });
+  assert.equal(managedRoot(id, home), dir);
+  assert.equal(managedRoot("../" + id, home), null);
+  rmSync(dir, { recursive: true });
+  symlinkSync(home, dir);
+  assert.equal(managedRoot(id, home), null);
 });

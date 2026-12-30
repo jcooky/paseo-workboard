@@ -1,6 +1,7 @@
 import { defineAgentTool, type PluginServerContext, type AgentToolContext } from "@getpaseo/plugin/server";
 import { ops, parseAction, type Name, type Action, type Result } from "./shared/protocol";
 import { boardRpc } from "./shared/rpc";
+import { managedRoot } from "./server/workspace";
 import { Store } from "./server/state";
 import { project } from "./server/project";
 import { guide } from "./server/guide.generated";
@@ -23,26 +24,34 @@ const descriptions: Record<Name, string> = {
 };
 export default function contribute(server: PluginServerContext) {
   const store = new Store();
-  async function run(ws: string, author: string, action: Action, paseo: AgentToolContext["paseo"]): Promise<Result> {
-    if (action.op === "project") {
-      const handle = paseo.workspaces.ref(ws);
-      const workspace = await handle.refresh();
-      if (!workspace || !handle.directory) throw Error("작업공간 경로를 확인할 수 없습니다.");
-      return project(store, ws, author, handle.directory, action);
-    }
+  async function directory(ws: string, paseo: AgentToolContext["paseo"]) {
+    const handle = paseo.workspaces.ref(ws);
+    const workspace = await handle.refresh();
+    const root = workspace ? handle.directory : managedRoot(ws);
+    if (!root) throw Error("이 호스트에서 작업공간을 찾을 수 없습니다.");
+    return root;
+  }
+  async function run(
+    ws: string,
+    author: string,
+    action: Action,
+    paseo: AgentToolContext["paseo"],
+    root?: string,
+  ): Promise<Result> {
+    if (action.op === "project") return project(store, ws, author, root ?? (await directory(ws, paseo)), action);
     const result = store.run(ws, author, action);
     if (action.op === "read" && action.guide) result.guide = guide;
     return result;
   }
   server.handle(boardRpc, async ({ workspaceId, request, since }, { paseo }) => {
-    if (!(await paseo.workspaces.ref(workspaceId).refresh())) throw Error("이 호스트에서 작업공간을 찾을 수 없습니다.");
+    const root = await directory(workspaceId, paseo);
     const action = parseAction(JSON.parse(request));
     if (action.op === "data" && !action.channel && action.version === undefined) {
       const cursor = store.cursor(workspaceId);
       if (since === cursor) return JSON.stringify({ version: store.head(workspaceId), cursor });
       return JSON.stringify({ ...store.data(workspaceId), cursor });
     }
-    return JSON.stringify(await run(workspaceId, "user", action, paseo));
+    return JSON.stringify(await run(workspaceId, "user", action, paseo, root));
   });
   const tools = (Object.keys(ops) as Name[]).map((op) =>
     defineAgentTool({
