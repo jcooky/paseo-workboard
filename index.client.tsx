@@ -1,0 +1,40 @@
+import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { Panel, Sidebar } from "./client/board";
+
+export default function contribute(client: PluginClientContext) {
+  const cleanups = [
+    client.addSidebarView({
+      id: "board",
+      title: "Workboard",
+      description: "대화와 리서치, 할 일을 작업공간별로 정리합니다.",
+      Component: Sidebar,
+    }),
+    client.addWorkspacePanel({
+      id: "board",
+      title: "Workboard",
+      icon: "PanelsTopLeft",
+      locations: ["explorer", "workspace"],
+      Component: Panel,
+    }),
+    client.addCommandCenterItem({
+      id: "open-board",
+      title: "Open Workboard",
+      icon: "PanelsTopLeft",
+      keywords: ["리서치", "보드", "할 일", "연구", "todo", "history"],
+      context: "workspace",
+      onSelect: ({ workspaceLayout }) => {
+        workspaceLayout.open({ panelId: "board" }, { placement: { type: "explorer" } });
+      },
+    }),
+    client.addCommandCenterItem({
+      id: "toggle-board",
+      title: "Toggle Workboard sidebar",
+      icon: "PanelLeft",
+      context: "global",
+      onSelect: () => client.sidebarView.toggle("board"),
+    }),
+  ];
+  return () => {
+    for (const remove of cleanups.reverse()) void remove();
+  };
+}

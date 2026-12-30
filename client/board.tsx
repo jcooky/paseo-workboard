@@ -1,0 +1,261 @@
+import { useState, useRef } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import {
+  useAgents,
+  usePaseo,
+  useWorkspace,
+  type AgentRef,
+  type PluginSidebarViewProps,
+  type PluginWorkspacePanelProps,
+  type WorkspaceRef,
+} from "@getpaseo/plugin/client";
+import { Icon } from "@getpaseo/plugin/client/ui";
+import { editable, readBoard, type Change } from "../shared/board";
+import { Button, Field, grow, Label, row, SectionBox, ThemeContext, Top, useTheme } from "./ui";
+import { Chats, Conversation, Workspaces } from "./history";
+import { Plan } from "./tasks";
+import { Cards } from "./cards";
+import { Customize, Editor, type Draft } from "./editors";
+
+type Screen = "home" | "customize" | "choose" | "workspaces" | { chat: AgentRef } | { edit: Draft };
+type Props = {
+  reference: WorkspaceRef;
+  active?: AgentRef;
+  openAgent?: (ref: AgentRef) => void;
+  switchWorkspace?: (ref: WorkspaceRef) => void;
+};
+function Board({ reference, openAgent, active, switchWorkspace }: Props) {
+  const { colors: c, fontSize } = useTheme();
+  const paseo = usePaseo();
+  const workspace = useWorkspace(reference, (ws) => ({ title: ws.title || ws.name, metadata: ws.metadata }));
+  const [screen, show] = useState<Screen>("home");
+  const [selected, choose] = useState<AgentRef>();
+  const [search, setSearch] = useState("");
+  const [collapsed, fold] = useState<string[]>([]);
+  const [pending, setPending] = useState(false);
+  const [error, fail] = useState("");
+  const busy = useRef(false);
+  const where = (a: { workspace: WorkspaceRef; background: boolean }) =>
+    a.workspace.key === reference.key && !a.background;
+  const agents = useAgents({ where, orderBy: ["lastActivityAt", "desc"] });
+  const matching = useAgents({
+    where: (a) => where(a) && [a.title, a.provider].join(" ").toLowerCase().includes(search.toLowerCase().trim()),
+    orderBy: ["lastActivityAt", "desc"],
+  });
+  const agent = agents.find((a) => a.key === selected?.key) ?? agents.find((a) => a.key === active?.key) ?? agents[0];
+  function back() {
+    show("home");
+    fail("");
+  }
+  async function save(patch: Change) {
+    if (busy.current) return false;
+    busy.current = true;
+    setPending(true);
+    fail("");
+    try {
+      await paseo.workspaces.ref(reference).setMetadata(patch);
+      return true;
+    } catch (e) {
+      fail("저장하지 못했습니다. " + (e instanceof Error ? e.message : String(e)));
+      return false;
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+  if (screen === "workspaces" && switchWorkspace)
+    return (
+      <Workspaces
+        current={reference}
+        back={back}
+        select={(ref) => {
+          back();
+          switchWorkspace(ref);
+        }}
+      />
+    );
+  if (!workspace)
+    return switchWorkspace ? <Workspaces select={switchWorkspace} /> : <Label muted>작업공간을 불러오는 중…</Label>;
+  const { sections, entries, invalid, layoutValid } = readBoard(workspace.metadata);
+  const research = sections.find((s) => s.kind === "research" && !s.hidden);
+  const pin = research
+    ? (a: AgentRef, title: string) => show({ edit: { section: research, source: { id: a.id, title } } })
+    : undefined;
+  const controls = { entries, sections, back, pending, save };
+  const alert = !!error && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="오류 닫기"
+      onPress={() => fail("")}
+      style={{ padding: 10, backgroundColor: c.surface1 }}
+    >
+      <Label style={{ color: c.statusDanger }}>{error}</Label>
+    </Pressable>
+  );
+  if (screen === "customize")
+    return (
+      <>
+        {alert}
+        <Customize {...controls} />
+      </>
+    );
+  if (typeof screen === "object") {
+    if ("edit" in screen)
+      return (
+        <>
+          {alert}
+          <Editor draft={screen.edit} {...controls} />
+        </>
+      );
+    const ref = screen.chat;
+    return (
+      <Conversation
+        reference={ref}
+        back={back}
+        open={openAgent ? () => openAgent(ref) : undefined}
+        pin={pin ? (title) => pin(ref, title) : undefined}
+      />
+    );
+  }
+  if (screen === "choose")
+    return (
+      <>
+        <Top title="계획을 볼 대화" back={back} />
+        <ScrollView contentContainerStyle={{ padding: 12 }}>
+          <Chats
+            agents={agents}
+            active={agent}
+            open={(ref) => {
+              choose(ref);
+              back();
+            }}
+          />
+        </ScrollView>
+      </>
+    );
+  function sourceChat(id: string) {
+    const chat = agents.find((a) => a.id === id);
+    if (chat) show({ chat });
+    else fail("이 작업공간에서 원본 대화를 찾을 수 없습니다.");
+  }
+  return (
+    <>
+      <View style={{ ...row, paddingHorizontal: 12, paddingVertical: 10 }}>
+        <Pressable
+          accessibilityRole={switchWorkspace ? "button" : "header"}
+          disabled={!switchWorkspace}
+          accessibilityLabel={switchWorkspace ? "작업공간 전환" : workspace.title}
+          style={{ ...row, ...grow, minHeight: 32 }}
+          onPress={() => show("workspaces")}
+        >
+          <Label lines={1} strong style={{ flexShrink: 1, fontSize: fontSize?.lg ?? 16 }}>
+            {workspace.title}
+          </Label>
+          {switchWorkspace && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={15} />}
+        </Pressable>
+        <Button icon="SlidersHorizontal" name="보드 구성" disabled={!layoutValid} action={() => show("customize")} />
+      </View>
+      {alert}
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {(!layoutValid || invalid > 0) && (
+          <Label small style={{ color: c.statusWarning }}>
+            읽을 수 없는 설정 또는 항목이 있어 원본을 유지했습니다.
+          </Label>
+        )}
+        {sections
+          .filter((s) => !s.hidden)
+          .map((section) => {
+            const items = entries.filter((entry) => entry.card.section === section.id);
+            const closed = collapsed.includes(section.id);
+            const isHistory = section.kind === "history";
+            return (
+              <SectionBox
+                key={section.id}
+                section={section}
+                collapsed={closed}
+                fold={() => fold(closed ? collapsed.filter((id) => id !== section.id) : [...collapsed, section.id])}
+                count={isHistory ? agents.length : editable(section) ? items.length : undefined}
+                add={
+                  editable(section)
+                    ? () => {
+                        fold(collapsed.filter((id) => id !== section.id));
+                        show({ edit: { section } });
+                      }
+                    : undefined
+                }
+              >
+                {isHistory ? (
+                  <View style={{ gap: 4 }}>
+                    {(agents.length > 3 || !!search) && (
+                      <Field placeholder="대화 제목, 제공자 검색" value={search} onChangeText={setSearch} />
+                    )}
+                    <Chats agents={matching} active={active} open={(chat) => show({ chat })} pin={pin} />
+                  </View>
+                ) : section.kind === "plan" ? (
+                  agent ? (
+                    <Plan key={agent.key} agent={agent} choose={() => show("choose")} />
+                  ) : (
+                    <Label muted small>
+                      대화를 시작하면 계획을 확인할 수 있습니다.
+                    </Label>
+                  )
+                ) : (
+                  <Cards
+                    entries={items}
+                    section={section}
+                    edit={(entry) => show({ edit: { entry, section } })}
+                    save={save}
+                    pending={pending}
+                    open={sourceChat}
+                  />
+                )}
+              </SectionBox>
+            );
+          })}
+      </ScrollView>
+    </>
+  );
+}
+
+export function Sidebar({ theme, active, navigation }: PluginSidebarViewProps) {
+  return (
+    <ThemeContext.Provider value={theme}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
+        {active.workspace ? (
+          <Board
+            key={active.workspace.key}
+            reference={active.workspace}
+            active={active.agent ?? undefined}
+            switchWorkspace={navigation.openWorkspace}
+            openAgent={navigation.openAgent}
+          />
+        ) : (
+          <Workspaces select={navigation.openWorkspace} />
+        )}
+      </View>
+    </ThemeContext.Provider>
+  );
+}
+export function Panel({ theme, workspaceId, navigation }: PluginWorkspacePanelProps) {
+  const reference = useWorkspace(workspaceId, (w) => w.ref);
+  return (
+    <ThemeContext.Provider value={theme}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
+        {reference ? (
+          <Board
+            key={reference.key}
+            reference={reference}
+            openAgent={
+              navigation ? (ref) => navigation.openAgent({ serverId: ref.hostId, agentId: ref.id }) : undefined
+            }
+          />
+        ) : (
+          <Label muted>작업공간을 불러오는 중…</Label>
+        )}
+      </View>
+    </ThemeContext.Provider>
+  );
+}
