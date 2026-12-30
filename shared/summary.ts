@@ -23,8 +23,8 @@ export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], wai
   const step = todo.find((x) => x.status === "in_progress") ?? todo[0];
   const running = runs.find((r) => r.status === "running");
   const latest = turn ? previewText(turn, "") : "";
-  const focus =
-    step?.text || running?.title || clean(latest, 105).replace(/([.!?])\s.*/, "$1") || turn?.prompt || runs[0]?.title;
+  const featured = !step ? (running ?? (!turn ? runs[0] : undefined)) : undefined;
+  const focus = step?.text || featured?.title || clean(latest, 105).replace(/([.!?])\s.*/, "$1") || turn?.prompt;
   const title = step
     ? step.status === "in_progress"
       ? "진행 중"
@@ -41,7 +41,7 @@ export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], wai
   const text = (value: string, n = 84) => escaped(clean(value, n));
   const percent = active.length ? Math.floor((100 * done) / active.length) : 0;
   const recent = [...runs.filter((r) => r.status === "running"), ...runs.filter((r) => r.status !== "running")]
-    .filter((r) => r.title !== focus)
+    .filter((r) => r !== featured)
     .slice(0, 3);
   const items = todo.filter((t) => t !== step).slice(0, 2);
   const previous = turns
@@ -55,6 +55,8 @@ export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], wai
    p{margin:0;font-size:15px;font-weight:600;letter-spacing:-.015em}
    section{margin-top:17px;border-top:1px solid var(--paseo-border);padding-top:14px}
    .row{display:flex;align-items:baseline;gap:9px;padding:4px 0}
+   button{display:block;background:none;color:inherit;border:0;text-align:left;padding:0;cursor:pointer;width:100%}
+   button:hover,button:focus-visible{background:var(--paseo-surface);border-radius:5px}
    .name{flex:1;min-width:0}.muted,small{color:var(--paseo-muted);font-size:12px}
    .running{color:var(--paseo-accent)}.failed{color:var(--paseo-danger)}.completed{color:var(--paseo-success)}
    .track{height:6px;border-radius:3px;overflow:hidden;margin:4px 0 9px;background:var(--paseo-border)}
@@ -62,7 +64,7 @@ export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], wai
    .bullet{color:var(--paseo-muted)}footer{margin-top:16px;color:var(--paseo-muted);font-size:12px}
   </style>
   <h2>${title}</h2>
-  <p>${focus ? text(focus, 105) : waiting ? "작업을 확인하고 있습니다." : "대화를 시작하면 여기에 작업 현황이 표시됩니다."}</p>
+  <p>${featured ? `<button data-workboard-experiment="${featured.id}">${text(featured.title, 105)}</button>` : focus ? text(focus, 105) : waiting ? "작업을 확인하고 있습니다." : "대화를 시작하면 여기에 작업 현황이 표시됩니다."}</p>
   ${
     active.length
       ? `<section><div class="row"><b class="name">${percent}%</b><small>할 일 ${done} / ${active.length} 완료</small></div>
@@ -70,7 +72,7 @@ export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], wai
     ${items.map((t) => `<div class="row"><span class="bullet">○</span><span>${text(t.text, 54)}</span></div>`).join("")}</section>`
       : ""
   }
-  ${recent.length ? `<section><h2>실험</h2>${recent.map((r) => `<div class="row"><span class="name">${text(r.title, 47)}</span><small class="${r.status in state ? r.status : ""}">${state[r.status]}</small></div>`).join("")}</section>` : ""}
+  ${recent.length ? `<section><h2>실험</h2>${recent.map((r) => `<button class="row" data-workboard-experiment="${r.id}"><span class="name">${text(r.title, 47)}</span><small class="${r.status in state ? r.status : ""}">${state[r.status]}</small></button>`).join("")}</section>` : ""}
   ${!active.length && previous.length ? `<section><h2>이전 작업</h2>${previous.map((s) => `<div class="row"><span class="bullet">–</span><span>${text(s, 68)}</span></div>`).join("")}</section>` : ""}
   ${problem ? "<footer>일부 기록을 불러오지 못했습니다. 검색이나 실험 목록에서 확인하세요.</footer>" : waiting ? "<footer>이전 기록을 확인하고 있습니다.</footer>" : ""}`;
 }

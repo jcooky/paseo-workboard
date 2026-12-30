@@ -176,11 +176,21 @@ export function SectionBox({
   );
 }
 
-export function Top({ title, back, children }: { title: string; back: () => void; children?: ReactNode }) {
+export function Top({
+  title,
+  back,
+  backLabel,
+  children,
+}: {
+  title: string;
+  back: () => void;
+  backLabel?: string;
+  children?: ReactNode;
+}) {
   const { colors: c } = useTheme();
   return (
     <View style={{ ...row, padding: 8, borderBottomWidth: 1, borderColor: c.border }}>
-      <Button icon="ArrowLeft" name="보드로 돌아가기" action={back} />
+      <Button icon="ArrowLeft" name={backLabel ?? "보드로 돌아가기"} action={back} />
       <Label strong lines={1} style={grow}>
         {title}
       </Label>

@@ -1,5 +1,6 @@
 import { defineAgentTool, type PluginServerContext, type AgentToolContext } from "@getpaseo/plugin/server";
-import { ops, parseAction, type Name, type Action, type Result } from "./shared/protocol";
+import { latestQuestion } from "./shared/journal";
+import { ops, question, parseAction, type Name, type Action, type Result } from "./shared/protocol";
 import { boardRpc } from "./shared/rpc";
 import { managedRoot } from "./server/workspace";
 import { Store } from "./server/state";
@@ -16,6 +17,7 @@ const descriptions: Record<Name, string> = {
     "Atomic replacements for 1 to 16 disjoint static IDs (including style and script). Pass each target and its replacement inner HTML. Any conflict saves the whole proposal as one draft.",
   experiment:
     "Record one real run or a definite plan without waiting for a request. Use a stable ID, topic, stage and observed status. First base 0, then runs[0].version. Include evidence or a short result, no secrets.",
+  link: "Set the starting question for a run using an exact visible workspace question reference only. Use linkVersion as base (0 if unset). Never guess an ID.",
   experiments:
     "List the latest record per run in this workspace, or history for one id. For more use before with the last seq.",
   history:
@@ -68,7 +70,26 @@ export default function contribute(server: PluginServerContext) {
       async execute(input, { agent, paseo }) {
         try {
           if (!agent.workspaceId) throw Error("Workboard requires a workspace.");
-          const result = await run(agent.workspaceId, agent.id, parseAction({ ...input, op }), paseo);
+          const action = parseAction({ ...input, op });
+          if (action.op === "experiment" && action.base === 0 && !agent.background) {
+            // A timeline lookup can fail for providers without history. Always save the run.
+            let source;
+            try {
+              const page = await paseo.agents.ref(agent.id).timeline.refetch({
+                direction: "tail",
+                projection: "projected",
+                limit: 1,
+                wholeTurns: true,
+              });
+              const parsed = question.safeParse(latestQuestion(agent.id, page));
+              if (parsed.success) source = parsed.data;
+            } catch {
+              // Unlinked runs offer a question picker in the sidebar.
+            }
+            const result = store.experiment(agent.workspaceId, agent.id, action, source);
+            return { text: JSON.stringify(result), isError: !!result.conflict };
+          }
+          const result = await run(agent.workspaceId, agent.id, action, paseo);
           return { text: JSON.stringify(result), isError: !!result.conflict };
         } catch (e) {
           return { isError: true, text: e instanceof Error ? e.message : String(e) };
@@ -83,7 +104,7 @@ export default function contribute(server: PluginServerContext) {
     const hint = [
       "Paseo Workboard automatically indexes visible conversation turns locally. Do not duplicate transcripts.",
       has("experiment") && has("experiments")
-        ? "Proactively record substantive research runs (training, inference, evaluation, tests) without being asked. Use workboard_experiments to check IDs and workboard_experiment at start and outcome with topic, stable run ID, status and evidence. Use a separate ID per run, no secrets. Skip examples, casual mentions and trivial checks."
+        ? "Proactively record substantive research runs (training, inference, evaluation, tests) without being asked. Use workboard_experiments to check IDs and workboard_experiment at start and outcome with topic, stable run ID, status and evidence. Use a separate ID per run, no secrets. Skip examples, casual mentions and trivial checks. Link HTML experiment rows with data-workboard-experiment set to the run ID. The first tool save links the current question when available."
         : "",
       has("read") && has("patch") && has("write")
         ? "For long work, significant decisions, topic changes or handoffs, keep the shared HTML Workboard useful without waiting for a request. The saved HtmlFrame is the first screen. Lead with a compact task summary and real progress. Collapse details and keep transcripts in search. Use the paseo-workboard skill or workboard_read({guide:true}). Preserve other work and designs. IDs are coordination hints, not ownership. Read the actual base before editing. Resolve conflicts before retrying."

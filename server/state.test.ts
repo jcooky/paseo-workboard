@@ -330,3 +330,69 @@ test("pagination returns one latest snapshot per run and all changes for one run
     assert.equal(new Set(all.map((r) => (id ? r.version : r.id))).size, id ? 55 : 56);
   }
 });
+
+test("first question stays linked when another agent completes the experiment and survives restart", (t) => {
+  const file = join(temp(t), "old.sqlite");
+  const db = new Store(file);
+  const first = {
+    op: "experiment",
+    id: "test",
+    topic: "training",
+    title: "experiment",
+    stage: "train",
+    base: 0,
+    status: "running",
+    note: "launch",
+  } as const;
+  const source = { agentId: "a", epoch: "e", seq: 10, messageId: "question-only" };
+  const run = db.experiment("ws", "a", first, source).runs![0];
+  assert.equal(run.linkVersion, 1);
+  assert(db.experiment("ws", "b", first, { ...source, agentId: "b" }).conflict);
+  db.experiment("ws", "b", { ...first, base: 1, status: "completed" }, { ...source, agentId: "b" });
+  db.experiment("other", "b", first);
+  db.close();
+  const saved = new Store(file);
+  t.after(() => saved.close());
+  assert.deepEqual(saved.experiments("ws").runs![0].source, source);
+  assert.equal(saved.experiments("other").runs![0].source, undefined);
+  assert.equal(saved.experiments("ws", "test").runs![0].author, "b");
+  assert.equal(saved.experiments("ws", "test").runs![0].version, 2);
+  assert(!JSON.stringify(saved.data("ws")).includes("question-only"));
+});
+
+test("linking a legacy run uses a separate optimistic version and leaves HTML and result history intact", (t) => {
+  const db = fixture(t);
+  db.run("ws", "a", {
+    op: "experiment",
+    id: "test",
+    topic: "training",
+    title: "experiment",
+    stage: "test",
+    base: 0,
+    status: "completed",
+    note: "ok",
+  });
+  const before = db.runCursor("ws");
+  const link = {
+    op: "link",
+    id: "test",
+    source: { agentId: "a", epoch: "e", seq: 10, messageId: "local-only" },
+    base: 0,
+  } as const;
+  assert.throws(() => db.run("other", "b", link));
+  assert.equal(db.run("ws", "a", link).runs![0].linkVersion, 1);
+  assert(db.runCursor("ws") > before);
+  assert(db.run("ws", "b", link).conflict);
+  const current = db.run("ws", "b", { ...link, base: 1, source: { ...link.source, agentId: "b" } }).runs![0];
+  assert.equal(current.linkVersion, 2);
+  assert.equal(current.source!.agentId, "b");
+  assert.equal(current.version, 1);
+  assert.equal(db.head("ws"), 1);
+  assert.equal(db.experiments("ws", "test").runs!.length, 1);
+  assert.throws(() => parseAction({ ...link, source: { ...link.source, seq: -1 } }));
+  const dir = temp(t);
+  const token = project(db, "ws", "a", dir, { op: "project", action: "status" }).token;
+  project(db, "ws", "a", dir, { op: "project", action: "export", base: 1, token, history: true });
+  for (const name of ["board.html", "history.jsonl"])
+    assert(!readFileSync(join(dir, ".paseo-workboard", name), "utf8").includes("local-only"));
+});

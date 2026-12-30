@@ -1,4 +1,5 @@
 import type { Task } from "./board.ts";
+import type { Question } from "./protocol.ts";
 // Keep the automatic journal separate from exported HTML, job channels and hand-written notes.
 export type Cursor = { epoch: string; seq: number };
 function visibleText(text: string) {
@@ -8,7 +9,8 @@ type Row = {
   seqStart: number;
   seqEnd: number;
   timestamp: string;
-  item: { type: string; text?: string; items?: Task[] };
+  turnId?: string | null;
+  item: { type: string; messageId?: string; text?: string; items?: Task[] };
 };
 export type Page = {
   epoch: string;
@@ -22,7 +24,7 @@ export type Page = {
   error?: string | null;
   retirements?: { seq: number; retireFromSeq: number }[];
 };
-export type Message = { seq: number; at: string; user: boolean; text: string };
+export type Message = { messageId?: string; seq: number; at: string; user: boolean; text: string };
 export type Plan = { seq: number; at: string; items: Task[] };
 export type Journal = { end: Cursor | null; messages: Message[]; plan?: Plan };
 export type Fetch = (options: {
@@ -72,6 +74,7 @@ export async function readJournal(
       ) {
         batch.push({
           seq: e.seqStart,
+          ...(e.item.messageId && e.item.type === "user_message" ? { messageId: e.item.messageId } : {}),
           at: e.timestamp,
           user: e.item.type === "user_message",
           text: visibleText(e.item.text ?? "") || "첨부 메시지",
@@ -107,6 +110,7 @@ export type Turn = {
   agent: string;
   at: string;
   prompt: string;
+  question?: Omit<Question, "agentId">;
   answers: Message[];
   stages: (keyof typeof stages)[];
 };
@@ -117,12 +121,13 @@ const patterns: [keyof typeof stages, RegExp][] = [
   ["test", /테스트|검증|평가|벤치마크|\b(?:tests?|testing|eval(?:uation)?|benchmark|validation)\b/i],
   ["other", /실험|\bexperiments?\b/i],
 ];
-export function turns(agent: string, messages: Message[]) {
+export function turns(agent: string, messages: Message[], epoch?: string) {
   const out: Turn[] = [];
   let t: Turn | undefined;
   for (const m of messages) {
     if (m.user || !t) {
       t = { key: agent + "/" + m.seq, agent, at: m.at, prompt: m.user ? m.text : "이전 응답", answers: [], stages: [] };
+      if (m.user && epoch) t.question = { epoch, seq: m.seq, ...(m.messageId ? { messageId: m.messageId } : {}) };
       out.push(t);
     }
     if (!m.user) t.answers.push(m);
@@ -146,4 +151,27 @@ export function previewText(turn: Turn, q: string) {
     if (fallback && !q) break;
   }
   return fallback || turn.answers.at(-1)?.text || "";
+}
+
+// A steer can add a second user message to a single provider turn.
+export function latestQuestion(agentId: string, page: Page): Question | undefined {
+  if (page.error || page.reset || page.staleCursor || page.gap || !page.epoch) return;
+  const turn = page.entries.at(-1)?.turnId;
+  for (let i = page.entries.length - 1; i >= 0; --i) {
+    const row = page.entries[i];
+    if (turn && row.turnId && row.turnId !== turn) break;
+    if (row.item.type !== "user_message") continue;
+    if (page.retirements?.some((r) => row.seqStart >= r.retireFromSeq && row.seqStart < r.seq)) return;
+    const { messageId } = row.item;
+    return { agentId, epoch: page.epoch, seq: row.seqStart, ...(messageId ? { messageId } : {}) };
+  }
+}
+
+// Only search the visible workspace agent selected by the caller. Never guess from text or wall time.
+export function questionIndex(agentId: string, items: Turn[], source: Question) {
+  if (agentId !== source.agentId) return -1;
+  return items.findIndex(
+    ({ question: q }) =>
+      q && q.epoch === source.epoch && q.seq === source.seq && (!source.messageId || q.messageId === source.messageId),
+  );
 }

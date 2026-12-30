@@ -55,6 +55,7 @@ test("running experiments rank first with at most three rows and no raw notes or
     false,
     false,
   );
+  assert.equal(result.match(/data-workboard-experiment="a"/g)?.length, 4);
   assert.equal(result.match(/still running/g)?.length, 1);
   assert.doesNotMatch(result, /alice|private observation/);
   assert.equal(result.match(/class="row"/g)?.length, 3);

@@ -314,6 +314,7 @@ export function Document({
     JSON.parse(await rpc({ workspaceId: reference.id, request: JSON.stringify(action) }));
   const cache = useQueryClient();
   const key = ["workboard-doc", reference.key];
+  const [run, inspect] = useState<string>();
   const [tab, select] = useState<Tab>("board");
   const [mode, setMode] = useState<Mode>("view");
   const [draft, setDraft] = useState("");
@@ -535,7 +536,7 @@ export function Document({
     );
   return (
     <>
-      {tab === "board" ? (
+      {run ? null : tab === "board" ? (
         <View
           style={{
             ...row,
@@ -582,13 +583,15 @@ export function Document({
       )}
       <JournalView
         tab={tab}
+        run={run}
+        inspect={inspect}
         reference={reference}
         call={call}
         runCursor={state.data?.runCursor}
         openAgent={openAgent}
         board={
           doc.data?.html ? (
-            <Page key="custom" source={doc.data.html} data={live} />
+            <Page key="custom" source={doc.data.html} data={live} onExperiment={run ? undefined : inspect} />
           ) : state.isPending || head > 0 ? (
             <Label small muted style={{ padding: 16 }}>
               보드를 읽는 중…

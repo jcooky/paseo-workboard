@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const buildLabel = "v0.1.0-r2";
+export const buildLabel = "v0.1.0-r3";
 export const LIMIT = 256 * 1024;
 const version = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const base = version.describe("Version you read. Use 0 only for the first save.");
@@ -13,6 +13,14 @@ const target = z
   .describe("Unique static element id, without #");
 const html = z.string().max(LIMIT);
 const channel = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/);
+const identifier = z.string().min(1).max(512);
+export const question = z.object({
+  agentId: identifier,
+  epoch: identifier,
+  seq: version,
+  messageId: identifier.optional(),
+});
+export type Question = z.infer<typeof question>;
 export const ops = {
   read: z.object({
     version: version.optional(),
@@ -36,6 +44,11 @@ export const ops = {
     stage: z.enum(["train", "inference", "test", "other"]),
     status: z.enum(["planned", "running", "completed", "failed", "canceled"]),
     note: z.string().trim().min(1).max(600),
+  }),
+  link: z.object({
+    id: channel,
+    base: version.describe("Current question linkVersion, or 0 if unlinked. Independent of run updates."),
+    source: question,
   }),
   experiments: z.object({ id: channel.optional(), before: version.optional() }),
   history: z.object({ before: version.optional(), limit: z.number().int().min(1).max(50).optional() }),
@@ -78,6 +91,8 @@ export type Draft = {
 };
 export type Signal = { channel: string; version: number; at: string; author: string; value: unknown };
 export type Run = Omit<z.infer<typeof ops.experiment>, "base"> & {
+  source?: Question;
+  linkVersion?: number;
   seq: number;
   version: number;
   author: string;

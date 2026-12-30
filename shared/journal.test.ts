@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readJournal, turns, matches, previewText, type Page } from "./journal.ts";
+import { latestQuestion, questionIndex, readJournal, turns, matches, previewText, type Page } from "./journal.ts";
 const make = (n: number, text: string, type = "assistant_message") => ({
   seqStart: n,
   seqEnd: n,
@@ -92,4 +92,44 @@ test("a live page with no new todo keeps the plan and a cleared plan stays clear
     next,
   );
   assert.deepEqual(cleared.plan?.items, []);
+});
+test("save a locator for the most recent user question, including a steer, without copying conversation text", async () => {
+  const p = page([
+    make(1, "same", "user_message"),
+    make(2, "first"),
+    { ...make(3, "same", "user_message"), item: { type: "user_message", text: "same", messageId: "msg3" } },
+    make(4, "second"),
+    make(5, "hidden", "reasoning"),
+  ]);
+  const ref = latestQuestion("a", p)!;
+  assert.deepEqual(ref, { agentId: "a", epoch: "e", seq: 3, messageId: "msg3" });
+  const j = await readJournal(async () => p);
+  const group = turns("key", j.messages, j.end?.epoch);
+  assert.equal(questionIndex("a", group, ref), 1);
+  assert.equal(group[1].answers[0].text, "second");
+  assert.equal(questionIndex("b", group, ref), -1);
+  assert.equal(questionIndex("a", group, { ...ref, epoch: "replacement" }), -1);
+  assert.equal(questionIndex("a", group, { ...ref, messageId: "different" }), -1);
+  assert.equal(questionIndex("a", group, { ...ref, seq: 2, messageId: undefined }), -1);
+});
+test("no guessing across stale pages, retirements, synthetic replies or an unrelated turn", async () => {
+  const p = page([make(1, "old", "user_message"), make(2, "response")]);
+  for (const flags of [
+    { gap: true },
+    { reset: true },
+    { staleCursor: true },
+    { error: "fail" },
+    { retirements: [{ seq: 3, retireFromSeq: 1 }] },
+  ])
+    assert.equal(latestQuestion("a", { ...p, ...flags }), undefined);
+  assert.equal(
+    latestQuestion("a", { ...p, entries: p.entries.map((r, i) => ({ ...r, turnId: "turn" + i })) }),
+    undefined,
+  );
+  const [orphan] = turns("key", [{ at: "test", seq: 1, text: "answer", user: false }], "e");
+  assert.equal(orphan.question, undefined);
+  const source = latestQuestion("a", p)!;
+  assert.equal(questionIndex("a", [orphan], source), -1);
+  const j = await readJournal(async () => ({ ...p, retirements: [{ seq: 3, retireFromSeq: 1 }] }));
+  assert.equal(questionIndex("a", turns("key", j.messages, "e"), source), -1);
 });

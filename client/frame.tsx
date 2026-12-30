@@ -31,6 +31,19 @@ export function frameDocument(source: string, c: PluginTheme["colors"]) {
  let data=Object.create(null);
  const listeners=new Set();
  window.workboard={get data(){return data},watch(fn){listeners.add(fn);fn(data);return ()=>listeners.delete(fn)}};
+ const row=e=>e.target?.closest?.("[data-workboard-experiment]");
+ document.addEventListener("click",e=>{
+  const el=row(e);
+  if(!el||e.defaultPrevented||el.matches(":disabled,[aria-disabled=true]"))return;
+  e.preventDefault();
+  window.parent.postMessage({kind:"workboard.experiment",id:el.dataset.workboardExperiment},"*");
+ });
+ document.addEventListener("keydown",e=>{
+  const el=row(e);
+  if(el===e.target&&el.matches('[role="button"]:not(button)')&&!e.repeat&&!e.defaultPrevented&&(e.key==="Enter"||e.key===" ")){
+   e.preventDefault();el.click();
+  }
+ });
  window.addEventListener("message",e=>{
   if(e.data?.kind!=="workboard.data"||!Array.isArray(e.data.items))return;
   data=Object.create(null);
@@ -45,7 +58,15 @@ export function frameDocument(source: string, c: PluginTheme["colors"]) {
   return base + bridge + libraries + source;
 }
 
-export function Page({ source, data }: { source: string; data: Signal[] }) {
+export function Page({
+  source,
+  data,
+  onExperiment,
+}: {
+  source: string;
+  data: Signal[];
+  onExperiment?: (id: string) => void;
+}) {
   const { colors } = useTheme();
   const frame = useRef<HtmlFrameHandle>(null);
   const [error, setError] = useState("");
@@ -67,7 +88,14 @@ export function Page({ source, data }: { source: string; data: Signal[] }) {
         scrollEnabled
         onLoad={send}
         onMessage={(message) => {
-          if ((message as { kind?: string } | null)?.kind === "workboard.ready") send();
+          const event = message as { kind?: unknown; id?: unknown } | null;
+          if (event?.kind === "workboard.ready") send();
+          if (
+            event?.kind === "workboard.experiment" &&
+            typeof event.id === "string" &&
+            /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(event.id)
+          )
+            onExperiment?.(event.id);
         }}
         onError={(e) => setError(e.message)}
       />

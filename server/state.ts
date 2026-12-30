@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
-import type { Action, Draft, Stamp, Result, Signal, Run } from "../shared/protocol.ts";
+import type { Action, Draft, Stamp, Result, Signal, Run, Question } from "../shared/protocol.ts";
 import { compare, part, ranges, replaceParts, regions } from "./document.ts";
 
 type Revision = Stamp & { html: string };
@@ -29,6 +29,10 @@ export class Store {
       seq INTEGER PRIMARY KEY,ws TEXT NOT NULL,id TEXT NOT NULL,version INTEGER NOT NULL,at TEXT,author TEXT,
       topic TEXT,title TEXT,stage TEXT,status TEXT,note TEXT,UNIQUE(ws,id,version));
     CREATE INDEX IF NOT EXISTS experiments_by_ws ON experiments(ws,seq);
+    CREATE TABLE IF NOT EXISTS experiment_links(
+      seq INTEGER PRIMARY KEY,ws TEXT NOT NULL,id TEXT NOT NULL,version INTEGER NOT NULL,
+      at TEXT,author TEXT,source TEXT NOT NULL,UNIQUE(ws,id,version));
+    CREATE INDEX IF NOT EXISTS links_by_ws ON experiment_links(ws,seq);
     CREATE TABLE IF NOT EXISTS samples(ws TEXT PRIMARY KEY,cursor INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS signals(
       ws TEXT,channel TEXT,version INTEGER,at TEXT,author TEXT,json TEXT,PRIMARY KEY(ws,channel,version));
@@ -184,26 +188,56 @@ export class Store {
     });
   }
   runCursor(ws: string) {
-    return Number(this.db.prepare("SELECT max(seq) AS last FROM experiments WHERE ws=?").get(ws)?.last ?? 0);
+    return Number(
+      this.db
+        .prepare(
+          `SELECT
+      coalesce((SELECT max(seq) FROM experiments WHERE ws=?),0) +
+      coalesce((SELECT max(seq) FROM experiment_links WHERE ws=?),0) AS last`,
+        )
+        .get(ws, ws)?.last,
+    );
   }
   experiments(ws: string, id?: string, before = Number.MAX_SAFE_INTEGER): Result {
-    const fields = "seq,id,version,at,author,topic,title,stage,status,note";
-    const rows = (
-      id
-        ? this.db
-            .prepare("SELECT " + fields + " FROM experiments WHERE ws=? AND id=? AND seq<? ORDER BY seq DESC LIMIT 51")
-            .all(ws, id, before)
-        : this.db
-            .prepare(
-              "SELECT " +
-                fields +
-                " FROM experiments WHERE seq IN (SELECT max(seq) FROM experiments WHERE ws=? GROUP BY id) AND seq<? ORDER BY seq DESC LIMIT 51",
-            )
-            .all(ws, before)
-    ) as Run[];
-    return { version: this.head(ws), runs: rows.slice(0, 50), more: rows.length > 50 };
+    const filter = id ? "e.id=?" : "e.seq IN (SELECT max(seq) FROM experiments WHERE ws=? GROUP BY id)";
+    const rows = this.db
+      .prepare(
+        `SELECT e.seq,e.id,e.version,e.at,e.author,e.topic,e.title,e.stage,e.status,e.note,
+      l.version AS linkVersion,l.source AS address FROM experiments e
+      LEFT JOIN experiment_links l ON l.seq = (SELECT max(seq) FROM experiment_links WHERE ws=e.ws AND id=e.id)
+      WHERE e.ws=? AND ${filter} AND e.seq<? ORDER BY e.seq DESC LIMIT 51`,
+      )
+      .all(ws, id ?? ws, before) as (Omit<Run, "source" | "linkVersion"> & {
+      address: string | null;
+      linkVersion: number | null;
+    })[];
+    const runs = rows
+      .slice(0, 50)
+      .map(({ address, linkVersion, ...run }) =>
+        address && linkVersion ? { ...run, linkVersion, source: JSON.parse(address) as Question } : run,
+      );
+    return { version: this.head(ws), runs, more: rows.length > 50 };
   }
-  experiment(ws: string, author: string, op: Extract<Action, { op: "experiment" }>): Result {
+  private addLink(ws: string, author: string, id: string, version: number, source: Question) {
+    this.db
+      .prepare("INSERT INTO experiment_links(ws,id,version,at,author,source) VALUES(?,?,?,?,?,?)")
+      .run(ws, id, version, new Date().toISOString(), author, JSON.stringify(source));
+  }
+  link(ws: string, author: string, op: Extract<Action, { op: "link" }>): Result {
+    return this.lock(() => {
+      const current = this.experiments(ws, op.id).runs?.[0];
+      if (!current) throw Error("이 작업공간에서 실험을 찾을 수 없습니다.");
+      if ((current.linkVersion ?? 0) !== op.base)
+        return {
+          version: this.head(ws),
+          runs: [current],
+          conflict: "시작 질문이 변경되었습니다. 최신 연결을 확인해 주세요.",
+        };
+      this.addLink(ws, author, op.id, op.base + 1, op.source);
+      return { version: this.head(ws), runs: this.experiments(ws, op.id).runs?.slice(0, 1) };
+    });
+  }
+  experiment(ws: string, author: string, op: Extract<Action, { op: "experiment" }>, source?: Question): Result {
     return this.lock(() => {
       const previous = this.experiments(ws, op.id).runs?.[0];
       if ((previous?.version ?? 0) !== op.base)
@@ -219,6 +253,7 @@ export class Store {
           "INSERT INTO experiments(ws,id,version,at,author,topic,title,stage,status,note) VALUES(?,?,?,?,?,?,?,?,?,?)",
         )
         .run(ws, id, op.base + 1, new Date().toISOString(), author, topic, title, stage, status, note);
+      if (!previous && source) this.addLink(ws, author, id, 1, source);
       return { version: this.head(ws), runs: this.experiments(ws, id).runs?.slice(0, 1) };
     });
   }
@@ -269,6 +304,8 @@ export class Store {
   }
   run(ws: string, author: string, op: Exclude<Action, { op: "project" }>): Result {
     switch (op.op) {
+      case "link":
+        return this.link(ws, author, op);
       case "experiment":
         return this.experiment(ws, author, op);
       case "experiments":
