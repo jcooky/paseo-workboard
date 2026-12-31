@@ -4,6 +4,10 @@
 
 Use English for repository content, including documentation, comments, UI and accessibility labels, error messages, examples, screenshots, tests and commit messages. Preserve user input and saved workspace data in their original language. Search and filtering should continue to work with multilingual chats.
 
+## Documentation
+
+Keep the README short enough to skim. Put instructions for people in the [user guide](docs/guide.md) and tool formats in the [agent guide](skills/paseo-workboard/SKILL.md).
+
 ## Commits
 
 Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). Start the subject with a type, an optional scope in parentheses, a colon and a space, then a concise imperative description.
@@ -17,9 +21,9 @@ test(journal): cover multilingual search
 
 Use `feat` for features and `fix` for bug fixes. Other common types include `docs`, `test`, `refactor`, `build`, `ci` and `chore`. Mark breaking changes with `!` before the colon or a `BREAKING CHANGE:` footer explaining how to migrate. Keep unrelated changes in separate commits.
 
-## Verification
+## Build and check
 
-Run these commands from the repository root. The build creates the runtime and guide modules used by the type checker.
+Work in a separate checkout, because plugin updates can replace files in the installed copy. Run these commands from the repository root. The build creates the runtime and guide modules used by the type checker.
 
 ```sh
 npm ci --ignore-scripts
