@@ -30,10 +30,10 @@ export function Cards({
     return (
       <Label small muted>
         {research
-          ? "자료나 대화를 카드로 모아 보세요."
+          ? "Save sources or chats as cards."
           : todo
-            ? "할 일을 추가하면 완료율이 표시됩니다."
-            : "메모나 링크를 남겨 보세요."}
+            ? "Add tasks to track progress."
+            : "Add a note or link."}
       </Label>
     );
   return (
@@ -59,7 +59,7 @@ export function Cards({
           ))}
         </View>
       )}
-      {!visible.length && <Button text="전체 보기" action={() => select(null)} />}
+      {!visible.length && <Button text="Show all" action={() => select(null)} />}
       {visible.map((entry) => {
         const { key, card } = entry;
         const done = card.stage === "done";
@@ -101,7 +101,7 @@ export function Cards({
               <Pressable
                 style={{ ...grow, minHeight: 28, justifyContent: "center" }}
                 accessibilityRole="button"
-                accessibilityLabel={card.title + " 편집"}
+                accessibilityLabel={"Edit " + card.title}
                 onPress={() => edit(entry)}
               >
                 <Label
@@ -115,7 +115,7 @@ export function Cards({
               </Pressable>
               {research && (
                 <Pressable
-                  accessibilityLabel={card.title + " 단계 변경"}
+                  accessibilityLabel={"Change stage for " + card.title}
                   accessibilityRole="button"
                   disabled={pending}
                   onPress={patch}
@@ -129,7 +129,7 @@ export function Cards({
               )}
             </View>
             {!!card.body && (
-              <Pressable onPress={() => edit(entry)} accessibilityRole="button" accessibilityLabel="메모 전체 보기">
+              <Pressable onPress={() => edit(entry)} accessibilityRole="button" accessibilityLabel="View full note">
                 <Label muted lines={4}>
                   {card.body}
                 </Label>
@@ -138,13 +138,13 @@ export function Cards({
             {(!!card.url || !!card.agentId) && (
               <View style={{ ...row, flexWrap: "wrap" }}>
                 {!!card.url && (
-                  <ExternalLink href={card.url} accessibilityLabel={"출처 열기 " + card.url}>
+                  <ExternalLink href={card.url} accessibilityLabel={"Open source " + card.url}>
                     <Label small style={{ color: c.accent }} lines={1}>
                       {card.url.split("/")[2]?.slice(0, 24)} ↗
                     </Label>
                   </ExternalLink>
                 )}
-                {!!card.agentId && <Button icon="MessagesSquare" text="원본 대화" action={() => open(card.agentId)} />}
+                {!!card.agentId && <Button icon="MessagesSquare" text="Original chat" action={() => open(card.agentId)} />}
               </View>
             )}
           </View>

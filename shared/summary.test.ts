@@ -23,7 +23,7 @@ const plan: Plan = {
 test("built-in summary shows measured progress, excludes prompt when there is a plan, and escapes markup", () => {
   const text = overview([current], plan, [], false, false);
   assert.match(text, /50%/);
-  assert.match(text, /할 일 1 \/ 2/);
+  assert.match(text, /1 \/ 2 tasks complete/);
   assert.match(text, /&lt;script&gt;/);
   assert.doesNotMatch(text, /private question|<script>|Extra details/);
 });
@@ -33,7 +33,7 @@ test("no progress is invented or carried into another task, and the idle summary
     assert.doesNotMatch(text, /role="progressbar"|Extra details|private question/);
     assert.match(text, /Short result/);
   }
-  assert.match(overview([], undefined, [], false, false), /대화를 시작/);
+  assert.match(overview([], undefined, [], false, false), /Start a chat/);
 });
 test("running experiments rank first with at most three rows and no raw notes or author IDs", () => {
   const row: Run = {
@@ -66,7 +66,7 @@ test("the small overview features at most one experiment and leaves older work t
   const turn = { ...current, answers: [{ ...current.answers[0], text: "Earlier finding" }] };
   const summary = overview([current, turn], undefined, rows, false, false, false, true);
   assert.equal(summary.match(/data-workboard-experiment/g)?.length, 1);
-  assert.doesNotMatch(summary, /Earlier finding|이전 작업/);
+  assert.doesNotMatch(summary, /Earlier finding|Earlier work/);
   const detail = overview([current, turn], undefined, rows, false, false);
   assert.equal(detail.match(/data-workboard-experiment/g)?.length, 3);
   assert.match(detail, /Earlier finding/);

@@ -10,19 +10,25 @@ export function AgentName({ agent }: { agent: AgentRef }) {
   const name = useAgent(agent, (a) => a.title || a.provider);
   return (
     <Label small muted lines={1} style={grow}>
-      {name || "대화"}
+      {name || "Chat"}
     </Label>
   );
 }
 export const when = (at: string) =>
-  new Date(at).toLocaleString("ko-KR", {
+  new Date(at).toLocaleString("en-US", {
     month: "numeric",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   });
-export const status = { planned: "계획", running: "진행 중", completed: "완료", failed: "실패", canceled: "취소" };
+export const status = {
+  planned: "Planned",
+  running: "Running",
+  completed: "Completed",
+  failed: "Failed",
+  canceled: "Canceled",
+};
 
 type Props = {
   id: string;
@@ -42,7 +48,7 @@ function RunHistory({ records }: { records: Run[] }) {
   return (
     <>
       <Label muted small>
-        {records[0].id} / 기록 {records.length}개
+        {records[0].id} / Revisions ({records.length})
       </Label>
       {records.map((r) => (
         <View key={r.seq} style={{ paddingVertical: 10, borderTopWidth: 1, borderColor: c.border, gap: 6 }}>
@@ -104,7 +110,7 @@ export function ExperimentView({
   };
   return (
     <>
-      <Top title={picking ? "시작 질문 선택" : "실험 기록"} back={goBack} backLabel="뒤로가기" />
+      <Top title={picking ? "Choose the starting question" : "Experiment history"} back={goBack} backLabel="Back" />
       <ScrollView
         key={picking ? "picker" : "records"}
         keyboardShouldPersistTaps="handled"
@@ -112,14 +118,14 @@ export function ExperimentView({
       >
         {error && <Label>{error.message}</Label>}
         {!error && !run && (
-          <Label muted>{records ? "이 작업공간에서 실험을 찾을 수 없습니다." : "실험을 읽는 중…"}</Label>
+          <Label muted>{records ? "Experiment not found in this workspace." : "Loading experiment…"}</Label>
         )}
         {run &&
           records &&
           (picking ? (
             <>
               <Field
-                placeholder="시작 질문 검색"
+                placeholder="Search questions"
                 value={query}
                 onChangeText={(s) => {
                   search(s);
@@ -127,14 +133,14 @@ export function ExperimentView({
                 }}
               />
               <Label small muted>
-                질문을 선택하면 이 실험의 시작점으로 저장합니다.
+                Choose the question that started this experiment.
               </Label>
               {link.error && <Label style={{ color: c.statusWarning }}>{link.error.message}</Label>}
               {!candidates.length && (
                 <Label muted>
                   {agents.some((a) => !feeds[a.key] || feeds[a.key]?.loading)
-                    ? "질문을 불러오는 중…"
-                    : "일치하는 질문이 없습니다."}
+                    ? "Loading questions…"
+                    : "No matching questions."}
                 </Label>
               )}
               {candidates.slice(0, limit).map((t) => {
@@ -157,7 +163,7 @@ export function ExperimentView({
                   </Pressable>
                 );
               })}
-              {candidates.length > limit && <Button text="이전 질문 더 보기" action={() => more(limit + 25)} />}
+              {candidates.length > limit && <Button text="Show earlier questions" action={() => more(limit + 25)} />}
             </>
           ) : (
             <>
@@ -165,23 +171,23 @@ export function ExperimentView({
                 <View style={row}>
                   <AgentName agent={agent} />
                   {openAgent && (
-                    <Button text="대화 탭 열기" icon="ExternalLink" action={() => openAgent(agent, source)} />
+                    <Button text="Open chat" icon="ExternalLink" action={() => openAgent(agent, source)} />
                   )}
                 </View>
               )}
               <Label muted small>
                 {!source
-                  ? "아직 연결된 시작 질문이 없습니다."
+                  ? "No starting question linked yet."
                   : !agent
-                    ? "현재 작업공간에서 연결된 대화를 찾을 수 없습니다."
+                    ? "The linked chat is unavailable in this workspace."
                     : feed && start >= 0
-                      ? "시작 질문 / " + when(feed.items[start].at)
+                      ? "Starting question / " + when(feed.items[start].at)
                       : !feed || feed.loading
-                        ? "시작 질문을 확인하는 중…"
-                        : feed.error || "이 대화에서 시작 질문을 찾을 수 없습니다."}
+                        ? "Locating the starting question…"
+                        : feed.error || "Could not find the starting question in this chat."}
               </Label>
               <Button
-                text={source ? "시작 질문 변경" : "시작 질문 연결"}
+                text={source ? "Change question" : "Link question"}
                 action={() => {
                   search("");
                   more(25);

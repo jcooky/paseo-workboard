@@ -61,7 +61,7 @@ export class Store {
   read(ws: string, v = this.head(ws)): Revision {
     if (!v) return empty;
     const r = this.db.prepare("SELECT " + columns + ",html FROM revisions WHERE ws=? AND version=?").get(ws, v);
-    if (!r) throw Error("이 작업공간에 문서 #" + v + "이 없습니다.");
+    if (!r) throw Error("Revision #" + v + " does not exist in this workspace.");
     return r as Revision;
   }
   history(ws: string, before = Number.MAX_SAFE_INTEGER, limit = 20): Result {
@@ -78,7 +78,7 @@ export class Store {
       const row = this.db
         .prepare("SELECT id,base,head,at,author,reason,target,cause,html FROM drafts WHERE ws=? AND id=?")
         .get(ws, op.draft);
-      if (!row) throw Error("충돌 초안이 없습니다.");
+      if (!row) throw Error("Conflict draft not found.");
       const { html, ...draft } = row;
       const changes = String(draft.target).includes(" #") ? JSON.parse(String(html)) : undefined;
       return { version: this.head(ws), draft: draft as Draft, html: String(html), changes };
@@ -111,7 +111,7 @@ export class Store {
               : JSON.stringify(changes)
             : op.html;
       const at = new Date().toISOString();
-      const reason = op.op === "restore" ? "문서 #" + op.version + " 복원 / " + op.reason : op.reason;
+      const reason = op.op === "restore" ? "Restore revision #" + op.version + " / " + op.reason : op.reason;
       const conflict = (cause: string, stem = changes[0]?.target || "board"): Result => {
         const draft = { base: base.version, head: latest.version, author, at, reason, target, cause };
         const id = this.db
@@ -122,7 +122,7 @@ export class Store {
           version: latest.version,
           conflict: cause,
           draft: { id: Number(id), ...draft },
-          advice: `문서 #${op.base} → #${latest.version} 차이와 초안 ${id}을 확인하세요. 요청한 변경은 모두 보류했습니다. 최신 문서를 다시 읽고 변경을 합치거나 #${stem}-a, #${stem}-b처럼 독립된 형제 요소에 서로 다른 ID를 배정하세요. 공통 CSS나 JS는 기능별 style, script ID로 나눌 수 있습니다. 버전만 올려 덮어쓰지 마세요.`,
+          advice: `Review the diff from #${op.base} to #${latest.version} and draft ${id}. No changes were applied. Read the latest revision and merge both edits, or split the work across siblings such as #${stem}-a and #${stem}-b. Give related style and script blocks separate IDs by feature. Resolve the conflict before updating the base version.`,
           diff: compare(base.html, latest.html, op.base, latest.version),
         };
       };
@@ -155,11 +155,11 @@ export class Store {
               )
               .slice(0, 3);
             const context = authors.length
-              ? "관련 편집 " + authors.map((r) => r.author + " / " + r.reason).join(", ")
-              : "최근 편집 " + latest.author + " / " + latest.reason;
+              ? "Related edits: " + authors.map((r) => r.author + " / " + r.reason).join(", ")
+              : "Latest edit: " + latest.author + " / " + latest.reason;
             return conflict(
               changed
-                .map((r) => "#" + r.target + (index.has(r.target) ? " 내용 또는 속성 변경" : " 삭제 또는 이름 변경"))
+                .map((r) => "#" + r.target + (index.has(r.target) ? " content or attributes changed" : " removed or renamed"))
                 .join(", ") +
                 ". " +
                 context,
@@ -169,15 +169,15 @@ export class Store {
           try {
             next = replaceParts(latest.html, ranges(latest.html, changes));
           } catch (error) {
-            return conflict("최신 문서와 합칠 수 없습니다. " + String(error));
+            return conflict("Could not merge with the latest revision. " + String(error));
           }
         }
       } else if (latest.version !== base.version) {
-        return conflict("전체 문서의 기준 버전이 오래됐습니다. 최근 편집자 " + latest.author + " / " + latest.reason);
+        return conflict("The base revision for this full-page edit is stale. Last edited by " + latest.author + " / " + latest.reason);
       }
-      if (!next.trim()) throw Error("비어 있는 HTML은 저장할 수 없습니다.");
+      if (!next.trim()) throw Error("Cannot save empty HTML.");
       regions(next);
-      if (next === latest.html) return { version: latest.version, summary: "변경 없음" };
+      if (next === latest.html) return { version: latest.version, summary: "No changes" };
       const version = latest.version + 1;
       this.db
         .prepare("INSERT INTO revisions(ws,version,parent,base,at,author,reason,target,html) VALUES(?,?,?,?,?,?,?,?,?)")
@@ -186,7 +186,7 @@ export class Store {
         version,
         at,
         author,
-        summary: op.base === latest.version ? "저장 완료" : "다른 영역의 변경을 유지하고 병합했습니다.",
+        summary: op.base === latest.version ? "Saved" : "Merged while preserving changes to other regions.",
       };
     });
   }
@@ -229,12 +229,12 @@ export class Store {
   link(ws: string, author: string, op: Extract<Action, { op: "link" }>): Result {
     return this.lock(() => {
       const current = this.experiments(ws, op.id).runs?.[0];
-      if (!current) throw Error("이 작업공간에서 실험을 찾을 수 없습니다.");
+      if (!current) throw Error("Experiment not found in this workspace.");
       if ((current.linkVersion ?? 0) !== op.base)
         return {
           version: this.head(ws),
           runs: [current],
-          conflict: "시작 질문이 변경되었습니다. 최신 연결을 확인해 주세요.",
+          conflict: "The starting question changed. Check the latest link.",
         };
       this.addLink(ws, author, op.id, op.base + 1, op.source);
       return { version: this.head(ws), runs: this.experiments(ws, op.id).runs?.slice(0, 1) };
@@ -247,8 +247,8 @@ export class Store {
         return {
           version: this.head(ws),
           runs: previous ? [previous] : [],
-          conflict: "같은 실험의 기록이 바뀌었습니다.",
-          advice: "최신 기록을 확인하고 내용을 합치세요. 다른 실행이라면 새 ID를 사용하세요.",
+          conflict: "This experiment has changed.",
+          advice: "Review the latest record and merge your changes. Use a new ID for a separate run.",
         };
       const { id, topic, title, stage, status, note } = op;
       this.db
@@ -270,7 +270,7 @@ export class Store {
   checkpoint(ws: string, author: string, op: Extract<Action, { op: "progress" }>): Result {
     const { phase, text, done, total } = op;
     if ((done === undefined) !== (total === undefined) || (done !== undefined && total !== undefined && done > total))
-      throw Error("완료 수와 전체 수를 함께 입력하고, 완료 수는 전체 수 이하로 지정하세요.");
+      throw Error("Supply done and total together. The completed count cannot exceed the total.");
     const at = new Date().toISOString();
     return this.lock(() => {
       this.db
@@ -287,7 +287,7 @@ export class Store {
     return Number(this.db.prepare("SELECT cursor AS id FROM samples WHERE ws=?").get(ws)?.id ?? 0);
   }
   data(ws: string, channel?: string, version?: number): Result {
-    if (version !== undefined && !channel) throw Error("이전 데이터 조회에는 채널 이름이 필요합니다.");
+    if (version !== undefined && !channel) throw Error("Specify a channel to read an earlier sample.");
     const rows = channel
       ? version !== undefined
         ? this.db.prepare("SELECT * FROM signals WHERE ws=? AND channel=? AND version=?").all(ws, channel, version)
@@ -306,17 +306,17 @@ export class Store {
   }
   publish(ws: string, author: string, op: Extract<Action, { op: "publish" }>): Result {
     const value = JSON.parse(op.json);
-    if (Buffer.byteLength(op.json) > 16384) throw Error("한 채널의 JSON은 16 KiB 이내여야 합니다.");
+    if (Buffer.byteLength(op.json) > 16384) throw Error("Channel JSON must fit within 16 KiB.");
     return this.lock(() => {
       const current = this.data(ws, op.channel);
       const previous = current.data?.[0];
       if ((previous?.version ?? 0) !== op.base)
         return {
           ...current,
-          conflict: "데이터 채널이 이미 갱신됐습니다.",
-          advice: "마지막 값을 읽고 합치거나 독립된 채널을 사용하세요.",
+          conflict: "This channel has already been updated.",
+          advice: "Read and merge the latest value or use a separate channel.",
         };
-      if (!previous && this.data(ws).data!.length >= 32) throw Error("채널은 작업공간마다 최대 32개입니다.");
+      if (!previous && this.data(ws).data!.length >= 32) throw Error("Each workspace supports up to 32 channels.");
       const at = new Date().toISOString(),
         version = op.base + 1;
       this.db

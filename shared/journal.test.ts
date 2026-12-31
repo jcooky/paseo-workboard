@@ -6,6 +6,7 @@ import {
   questionIndex,
   readJournal,
   turns,
+  stages,
   matches,
   previewText,
   type Page,
@@ -24,8 +25,8 @@ const page = (entries: Page["entries"], hasOlder = false): Page => ({
   endCursor: entries.length ? { epoch: "e", seq: entries.at(-1)!.seqEnd } : null,
 });
 test("all older pages are walked and grouped, including a turn split across pages", async () => {
-  const p1 = page([make(1, "학습 실험", "user_message"), make(2, "old answer"), make(3, "hidden", "reasoning")]);
-  const p2 = page([make(4, "ignore", "tool_call"), make(5, "추론 완료"), make(6, "next", "user_message")], true);
+  const p1 = page([make(1, "Training experiment", "user_message"), make(2, "old answer"), make(3, "hidden", "reasoning")]);
+  const p2 = page([make(4, "ignore", "tool_call"), make(5, "Inference complete"), make(6, "next", "user_message")], true);
   const p3 = page([make(7, "testing")], true);
   const j = await readJournal(async (o) => (o.direction === "tail" ? p3 : o.cursor?.seq === 7 ? p2 : p1));
   const rows = turns("agent", j.messages);
@@ -39,12 +40,27 @@ test("all older pages are walked and grouped, including a turn split across page
   assert(!matches(rows[0], "ignore"));
   assert.equal(rows[0].answers.length, 2);
 });
+test("non-English input still matches stage filters with English labels", () => {
+  const samples = [
+    ["\ud559\uc2b5", "train"],
+    ["\ucd94\ub860", "inference"],
+    ["\uac80\uc99d", "test"],
+    ["\uc2e4\ud5d8", "other"],
+  ] as const;
+  for (const [text, stage] of samples) {
+    const [row] = turns("agent", [{ seq: 1, at: "2026-01-01", user: true, text }]);
+    assert.deepEqual(row.stages, [stage]);
+    assert(matches(row, text));
+    assert.match(stages[stage], /^[A-Za-z]+$/);
+  }
+});
+
 test("overlapping live re-fetch replaces streaming text without duplicating rows or losing previous messages", async () => {
   const old = await readJournal(async () => page([make(1, "first", "user_message"), make(2, "half")]));
-  const j = await readJournal(async () => page([make(2, "half and more"), make(3, "다음", "user_message")], true), old);
+  const j = await readJournal(async () => page([make(2, "half and more"), make(3, "next", "user_message")], true), old);
   assert.deepEqual(
     j.messages.map((x) => x.text),
-    ["first", "half and more", "다음"],
+    ["first", "half and more", "next"],
   );
   const fresh = await readJournal(
     async () => ({ ...page([make(1, "replacement", "user_message")]), epoch: "replaced" }),
@@ -61,11 +77,11 @@ test("retired entries, stale cursors, stopped reads, and non-monotone pages", as
   );
   await assert.rejects(
     readJournal(async () => ({ ...p, hasOlder: true })),
-    /이전 대화/,
+    /earlier chat/,
   );
   await assert.rejects(
     readJournal(async () => ({ ...p, staleCursor: true })),
-    /변경/,
+    /changed/,
   );
   await assert.rejects(
     readJournal(
@@ -73,22 +89,22 @@ test("retired entries, stale cursors, stopped reads, and non-monotone pages", as
       undefined,
       () => false,
     ),
-    /취소/,
+    /canceled/,
   );
 });
 
 test("image-only followups cannot hide the latest text, and search can surface an older reply", async () => {
   const p = page([
     make(1, "prompt", "user_message"),
-    make(2, "설계 근거"),
-    make(3, "결과"),
+    make(2, "design rationale"),
+    make(3, "result"),
     make(4, "![image](file:///private.png)"),
   ]);
   const j = await readJournal(async () => p);
   const turn = turns("a", j.messages)[0];
-  assert.equal(previewText(turn, ""), "결과");
-  assert.equal(previewText(turn, "설계"), "설계 근거");
-  assert.equal(turn.answers[2].text, "[첨부 이미지]");
+  assert.equal(previewText(turn, ""), "result");
+  assert.equal(previewText(turn, "design"), "design rationale");
+  assert.equal(turn.answers[2].text, "[Attached image]");
 });
 
 test("a live page with no new todo keeps the plan and a cleared plan stays cleared", async () => {

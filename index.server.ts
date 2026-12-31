@@ -39,7 +39,7 @@ export default function contribute(server: PluginServerContext) {
     const handle = paseo.workspaces.ref(ws);
     const workspace = await handle.refresh();
     const root = workspace ? handle.directory : managedRoot(ws);
-    if (!root) throw Error("이 호스트에서 작업공간을 찾을 수 없습니다.");
+    if (!root) throw Error("Workspace not found on this host.");
     return root;
   }
   async function run(

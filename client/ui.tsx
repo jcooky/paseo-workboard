@@ -169,7 +169,7 @@ export function SectionBox({
           )}
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} color={c.foregroundMuted} size={13} />
         </Pressable>
-        {add && <Button icon="Plus" name={section.title + " 추가"} action={add} />}
+        {add && <Button icon="Plus" name={"Add item to " + section.title} action={add} />}
       </View>
       {!collapsed && children}
     </View>
@@ -190,7 +190,7 @@ export function Top({
   const { colors: c } = useTheme();
   return (
     <View style={{ ...row, padding: 8, borderBottomWidth: 1, borderColor: c.border }}>
-      <Button icon="ArrowLeft" name={backLabel ?? "보드로 돌아가기"} action={back} />
+      <Button icon="ArrowLeft" name={backLabel ?? "Back to board"} action={back} />
       <Label strong lines={1} style={grow}>
         {title}
       </Label>

@@ -29,17 +29,17 @@ export type Activity = {
 export function actionName(kind: string) {
   switch (kind) {
     case "shell":
-      return "명령 실행 중";
+      return "Running a command";
     case "read":
-      return "파일 확인 중";
+      return "Reading files";
     case "edit":
     case "write":
-      return "파일 수정 중";
+      return "Editing files";
     case "search":
     case "fetch":
-      return "자료 확인 중";
+      return "Searching";
     default:
-      return "도구 사용 중";
+      return "Using a tool";
   }
 }
 
@@ -76,17 +76,17 @@ export function activities(
         : tasks.length
           ? { done: tasks.length - left.length, total: tasks.length }
           : undefined;
-    let label = busy ? feed.action || "작업 중" : "마지막 기록";
-    if (permission) label = "승인 대기";
-    else if (failed) label = "오류";
-    else if (canceled) label = "응답 중단";
-    else if (blocked) label = "확인 필요";
-    else if (note?.phase === "finish") label = "작업 결과";
+    let label = busy ? feed.action || "Working" : "Last update";
+    if (permission) label = "Awaiting approval";
+    else if (failed) label = "Error";
+    else if (canceled) label = "Response stopped";
+    else if (blocked) label = "Needs attention";
+    else if (note?.phase === "finish") label = "Result";
     const reported = newerPlan && busy && !blocked && note.phase !== "finish" ? step?.text : note?.text;
     const text =
       reported ||
       (busy ? step?.text || run?.title : "") ||
-      (tasks.length ? (left.length ? "남은 할 일 " + left.length + "개" : "할 일 모두 완료") : "");
+      (tasks.length ? (left.length ? "Tasks remaining: " + left.length : "All tasks complete") : "");
     rows.push({
       key,
       title: live.title || live.provider,

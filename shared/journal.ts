@@ -3,7 +3,7 @@ import type { Question, Run } from "./protocol.ts";
 // Keep the automatic journal separate from exported HTML, job channels and hand-written notes.
 export type Cursor = { epoch: string; seq: number };
 function visibleText(text: string) {
-  return text.replace(/!\[[^\]\n]*\]\([^\n)]*\)/g, "[첨부 이미지]").trim();
+  return text.replace(/!\[[^\]\n]*\]\([^\n)]*\)/g, "[Attached image]").trim();
 }
 type Row = {
   seqStart: number;
@@ -47,7 +47,7 @@ export async function readJournal(
   let earlier: Message[] = [];
   let plan: Plan | undefined;
   do {
-    if (!alive()) throw Error("읽기 취소");
+    if (!alive()) throw Error("Read canceled");
     const p = await fetch({
       direction: cursor ? "before" : "tail",
       projection: "projected",
@@ -56,7 +56,7 @@ export async function readJournal(
     });
     if (p.error) throw Error(p.error);
     if (p.gap || p.staleCursor || p.reset || (cursor && p.epoch !== cursor.epoch))
-      throw Error("대화가 변경되었습니다. 이력을 다시 읽어 주세요.");
+      throw Error("The chat changed. Reload the history.");
     if (!cursor) end = p.endCursor;
     const batch: Message[] = [];
     for (const e of p.entries) {
@@ -77,7 +77,7 @@ export async function readJournal(
           ...(e.item.messageId && e.item.type === "user_message" ? { messageId: e.item.messageId } : {}),
           at: e.timestamp,
           user: e.item.type === "user_message",
-          text: visibleText(e.item.text ?? "") || "첨부 메시지",
+          text: visibleText(e.item.text ?? "") || "Message with attachment",
         });
       }
     }
@@ -86,7 +86,7 @@ export async function readJournal(
     if (!p.hasOlder) break;
     const start = p.startCursor;
     if (!start || start.epoch !== p.epoch || (cursor && start.seq >= cursor.seq))
-      throw Error("이전 대화 위치를 확인할 수 없습니다.");
+      throw Error("Could not locate the earlier chat page.");
     if (previous?.end?.epoch === p.epoch && start.seq <= previous.end.seq && !retired.length) {
       if (!plan && previous.plan && previous.plan.seq < start.seq) plan = previous.plan;
       earlier = previous.messages.filter((m) => m.seq < start.seq);
@@ -114,19 +114,20 @@ export type Turn = {
   answers: Message[];
   stages: (keyof typeof stages)[];
 };
-export const stages = { train: "학습", inference: "추론", test: "테스트", other: "기타" };
+export const stages = { train: "Training", inference: "Inference", test: "Testing", other: "Other" };
+// Keep Korean search terms in the input matchers for existing multilingual chats.
 const patterns: [keyof typeof stages, RegExp][] = [
-  ["train", /학습|훈련|파인튜닝|\b(?:train(?:ing|ed)?|pretrain(?:ing)?|fine[- ]?tun(?:ing|e))\b/i],
-  ["inference", /추론|\binfer(?:ence|ring)?\b/i],
-  ["test", /테스트|검증|평가|벤치마크|\b(?:tests?|testing|eval(?:uation)?|benchmark|validation)\b/i],
-  ["other", /실험|\bexperiments?\b/i],
+  ["train", /\ud559\uc2b5|\ud6c8\ub828|\ud30c\uc778\ud29c\ub2dd|\b(?:train(?:ing|ed)?|pretrain(?:ing)?|fine[- ]?tun(?:ing|e))\b/i],
+  ["inference", /\ucd94\ub860|\binfer(?:ence|ring)?\b/i],
+  ["test", /\ud14c\uc2a4\ud2b8|\uac80\uc99d|\ud3c9\uac00|\ubca4\uce58\ub9c8\ud06c|\b(?:tests?|testing|eval(?:uation)?|benchmark|validation)\b/i],
+  ["other", /\uc2e4\ud5d8|\bexperiments?\b/i],
 ];
 export function turns(agent: string, messages: Message[], epoch?: string) {
   const out: Turn[] = [];
   let t: Turn | undefined;
   for (const m of messages) {
     if (m.user || !t) {
-      t = { key: agent + "/" + m.seq, agent, at: m.at, prompt: m.user ? m.text : "이전 응답", answers: [], stages: [] };
+      t = { key: agent + "/" + m.seq, agent, at: m.at, prompt: m.user ? m.text : "Earlier reply", answers: [], stages: [] };
       if (m.user && epoch) t.question = { epoch, seq: m.seq, ...(m.messageId ? { messageId: m.messageId } : {}) };
       out.push(t);
     }
@@ -147,7 +148,7 @@ export function previewText(turn: Turn, q: string) {
       const index = text.toLowerCase().indexOf(q);
       if (index !== -1) return (index > 34 ? "…" : "") + text.slice(Math.max(0, index - 34), index + 240);
     }
-    if (!fallback && text.replace(/\[첨부 이미지\]/g, "").trim()) fallback = text;
+    if (!fallback && text.replace(/\[Attached image\]/g, "").trim()) fallback = text;
     if (fallback && !q) break;
   }
   return fallback || turn.answers.at(-1)?.text || "";

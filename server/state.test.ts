@@ -56,17 +56,17 @@ test("same region, enclosing region, and whole document conflicts retain the los
 });
 test("rejected edits roll back, removed targets conflict, and script text is not parsed as markup", (t) => {
   const store = fixture(t);
-  assert.throws(() => store.edit("ws", "A", { ...change, html: '<h3 id="b">dup</h3>' }), /중복/);
+  assert.throws(() => store.edit("ws", "A", { ...change, html: '<h3 id="b">dup</h3>' }), /Duplicate/);
   assert.throws(() => store.edit("ws", "A", { ...change, html: "</section>outside" }));
   assert.throws(() => store.edit("ws", "A", { ...change, base: 10 }));
   assert.equal(store.head("ws"), 1);
   store.edit("ws", "a", {
     ...start,
     base: 1,
-    html: '<script>let s=\'<p id="a">text</p>\'</script><div id="x">한글</div>',
+    html: '<script>let s=\'<p id="a">text</p>\'</script><div id="x">Ready ✓</div>',
   });
   assert(store.edit("ws", "agent", change).conflict);
-  assert.equal(part(store.read("ws").html, "x").content, "한글");
+  assert.equal(part(store.read("ws").html, "x").content, "Ready ✓");
 });
 test("restore makes a new head, diff and history pagination preserve intervening work", (t) => {
   const store = fixture(t);
@@ -258,13 +258,13 @@ test("batch rejects overlapping, duplicate, and escaping targets and drafts new 
   const first = { target: "a", html: "A" };
   const patch = (second: typeof first) =>
     store.edit("ws", "B", { op: "patch_many", base: 1, reason: "sync", changes: [first, second] });
-  assert.throws(() => patch(first), /겹치는/);
-  assert.throws(() => patch({ target: "page", html: "x" }), /겹치는/);
+  assert.throws(() => patch(first), /overlapping/);
+  assert.throws(() => patch({ target: "page", html: "x" }), /overlapping/);
   assert.throws(() => patch({ target: "b", html: "</section>escape" }));
   assert.equal(store.head("ws"), 1);
   store.edit("ws", "A", { ...change, html: '<p id="new">a</p>' });
   const res = store.edit("ws", "B", { ...change, target: "b", html: '<p id="new">b</p>' });
-  assert.match(res.conflict!, /중복/);
+  assert.match(res.conflict!, /Duplicate/);
   assert.equal(store.head("ws"), 2);
   assert(res.draft?.id);
 });

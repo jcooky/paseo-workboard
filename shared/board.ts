@@ -11,11 +11,11 @@ export const sectionSchema = z.object({
 });
 export type Section = z.infer<typeof sectionSchema>;
 export const titles = {
-  history: "대화 이력",
-  research: "리서치 보드",
-  todo: "할 일",
-  plan: "에이전트 계획",
-  note: "메모",
+  history: "Chat history",
+  research: "Research",
+  todo: "Tasks",
+  plan: "Agent plan",
+  note: "Notes",
 };
 export const initialSections: Section[] = (["history", "research", "todo", "plan", "note"] as const).map((kind) => ({
   id: kind,
@@ -28,7 +28,7 @@ export const layoutSchema = z
   .min(1)
   .refine((rows) => new Set(rows.map((s) => s.id)).size === rows.length)
   .refine((rows) => initialSections.every((base) => rows.some((s) => s.id === base.id && s.kind === base.kind)));
-export const stages = { inbox: "수집", active: "검토 중", done: "정리 완료" };
+export const stages = { inbox: "Inbox", active: "Review", done: "Done" };
 export type Stage = keyof typeof stages;
 export const cardSchema = z.object({
   section: id,
@@ -40,7 +40,7 @@ export const cardSchema = z.object({
     .max(2000)
     .refine(
       (value) => !value || (/^https?:\/\/[^\s\\]+$/i.test(value) && z.url().safeParse(value).success),
-      "http:// 또는 https://로 시작하는 주소를 입력하세요.",
+      "Enter a URL starting with http:// or https://.",
     )
     .default(""),
   stage: z.enum(["inbox", "active", "done"]).default("inbox"),

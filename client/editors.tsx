@@ -59,13 +59,13 @@ export function Editor({ draft, back, save, pending, entries, sections }: Contro
   }
   return (
     <>
-      <Top title={section.title + (entry ? " 편집" : " 추가")} back={back}>
-        <Button text="저장" active disabled={!!stale || pending || !title.trim()} action={() => void submit()} />
+      <Top title={(entry ? "Edit item in " : "Add item to ") + section.title} back={back}>
+        <Button text="Save" active disabled={!!stale || pending || !title.trim()} action={() => void submit()} />
       </Top>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, padding: 12 }}>
         <Field
           autoFocus
-          placeholder={section.kind === "todo" ? "할 일" : "제목"}
+          placeholder={section.kind === "todo" ? "Task" : "Title"}
           value={title}
           maxLength={180}
           onChangeText={(title) => set({ ...card, title })}
@@ -86,14 +86,14 @@ export function Editor({ draft, back, save, pending, entries, sections }: Contro
           </View>
         )}
         <Field
-          placeholder={research ? "핵심 내용과 다음에 확인할 점" : "상세 메모"}
+          placeholder={research ? "Key findings and next steps" : "Notes"}
           multiline
           value={card.body}
           maxLength={4000}
           onChangeText={(body) => set({ ...card, body })}
         />
         <Field
-          placeholder="참고 링크 (https://…)"
+          placeholder="Reference link (https://…)"
           autoCorrect={false}
           autoCapitalize="none"
           keyboardType="url"
@@ -107,15 +107,15 @@ export function Editor({ draft, back, save, pending, entries, sections }: Contro
         {!!card.agentId && (
           <View style={row}>
             <Label small style={grow}>
-              원본 대화 연결됨
+              Original chat linked
             </Label>
-            <Button text="연결 해제" action={() => set({ ...card, agentId: "" })} />
+            <Button text="Unlink" action={() => set({ ...card, agentId: "" })} />
           </View>
         )}
         {sections.filter((s) => s.kind === section.kind && !s.hidden).length > 1 && (
           <>
             <Label muted small>
-              저장할 섹션
+              Save to section
             </Label>
             <View style={{ ...row, flexWrap: "wrap" }}>
               {sections
@@ -133,18 +133,18 @@ export function Editor({ draft, back, save, pending, entries, sections }: Contro
         )}
         {(stale || !!error) && (
           <Label style={{ color: c.statusDanger }}>
-            {stale ? "다른 곳에서 변경됐습니다. 보드로 돌아가 다시 열어 주세요." : error}
+            {stale ? "This item changed elsewhere. Return to the board and reopen it." : error}
           </Label>
         )}
         {entry && (
           <View style={{ ...row, justifyContent: "flex-end" }}>
             {remove ? (
               <>
-                <Button text="취소" action={() => confirm(false)} />
-                <Button danger text="삭제 확인" disabled={pending || !!stale} action={() => void submit(true)} />
+                <Button text="Cancel" action={() => confirm(false)} />
+                <Button danger text="Confirm deletion" disabled={pending || !!stale} action={() => void submit(true)} />
               </>
             ) : (
-              <Button danger icon="Trash2" text="삭제" action={() => confirm(true)} />
+              <Button danger icon="Trash2" text="Delete" action={() => confirm(true)} />
             )}
           </View>
         )}
@@ -180,9 +180,9 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
     entries.every((entry) => items.some((s) => s.id === entry.card.section));
   return (
     <>
-      <Top title="보드 구성" back={back}>
+      <Top title="Customize board" back={back}>
         <Button
-          text="저장"
+          text="Save"
           active
           disabled={!valid || pending}
           action={async () => {
@@ -192,7 +192,7 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
       </Top>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 10 }}>
         <Label small muted>
-          섹션 이름과 순서를 바꾸세요. 섹션을 숨겨도 항목은 유지됩니다.
+          Rename or reorder sections. Hidden sections keep their items.
         </Label>
         {items.map((s, i) => (
           <View key={s.id} style={{ borderBottomWidth: 1, borderColor: c.border, paddingBottom: 6, gap: 4 }}>
@@ -201,7 +201,7 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
               <Field
                 style={grow}
                 placeholder={titles[s.kind]}
-                accessibilityLabel={s.title + " 이름"}
+                accessibilityLabel={"Name of " + s.title}
                 maxLength={40}
                 value={s.title}
                 onChangeText={(title) => update(s, { title })}
@@ -209,28 +209,28 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
             </View>
             <View style={row}>
               <Button
-                text={s.hidden ? "숨김" : "표시"}
-                name={s.title + (s.hidden ? " 표시" : " 숨기기")}
+                text={s.hidden ? "Hidden" : "Visible"}
+                name={(s.hidden ? "Show " : "Hide ") + s.title}
                 icon={s.hidden ? "EyeOff" : "Eye"}
                 action={() => update(s, { hidden: !s.hidden })}
               />
               <View style={grow} />
               {!initialSections.some((base) => base.id === s.id) && !entries.some((e) => e.card.section === s.id) && (
                 <Button
-                  name={s.title + " 제거"}
+                  name={"Remove " + s.title}
                   icon="Trash2"
                   danger
                   action={() => set(items.filter((item) => item.id !== s.id))}
                 />
               )}
               <Button
-                name={s.title + " 위로"}
+                name={"Move " + s.title + " up"}
                 icon="ArrowUp"
                 disabled={i === 0}
                 action={() => set(move(items, i, -1))}
               />
               <Button
-                name={s.title + " 아래로"}
+                name={"Move " + s.title + " down"}
                 icon="ArrowDown"
                 disabled={i === items.length - 1}
                 action={() => set(move(items, i, 1))}
@@ -239,7 +239,7 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
           </View>
         ))}
         <Label small muted>
-          섹션 추가
+          Add section
         </Label>
         <View style={{ ...row, flexWrap: "wrap" }}>
           {(["research", "todo", "note"] as const).map((kind) => (
@@ -247,7 +247,7 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
               key={kind}
               text={titles[kind]}
               icon="Plus"
-              name={titles[kind] + " 섹션 추가"}
+              name={"Add section for " + titles[kind]}
               action={() => add(kind)}
             />
           ))}
@@ -255,8 +255,8 @@ export function Customize({ entries, sections, back, pending, save }: Controls) 
         {!valid && (
           <Label small style={{ color: c.statusDanger }}>
             {stale
-              ? "구성이 변경됐습니다. 다시 열어 주세요."
-              : "섹션 이름과 표시 여부를 확인하세요. 항목이 있는 섹션은 지울 수 없습니다."}
+              ? "The layout changed. Reopen the editor."
+              : "Check section names and visibility. Empty a section before removing it."}
           </Label>
         )}
       </ScrollView>

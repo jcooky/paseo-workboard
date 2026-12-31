@@ -61,14 +61,14 @@ export function Workspaces({
   });
   return (
     <>
-      {back && <Top title="작업공간 전환" back={back} />}
+      {back && <Top title="Switch workspace" back={back} />}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 6 }}>
-        <Field placeholder="작업공간, 프로젝트 검색" value={term} onChangeText={set} />
+        <Field placeholder="Search workspaces and projects" value={term} onChangeText={set} />
         {workspaces.slice(0, limit).map((ref) => (
           <WorkspaceRow key={ref.key} reference={ref} current={ref.key === current?.key} select={() => select(ref)} />
         ))}
-        {workspaces.length > limit && <Button text="더 보기" action={() => more(limit + 30)} />}
-        {!workspaces.length && <Label muted>표시할 작업공간이 없습니다.</Label>}
+        {workspaces.length > limit && <Button text="Show more" action={() => more(limit + 30)} />}
+        {!workspaces.length && <Label muted>No workspaces to show.</Label>}
       </ScrollView>
     </>
   );
@@ -113,7 +113,7 @@ function ChatRow({
           {time.getMonth() + 1}/{time.getDate()}
         </Label>
       </Pressable>
-      {pin && <Button icon="BookmarkPlus" name={chat.title + " 카드로 저장"} action={() => pin(chat.title)} />}
+      {pin && <Button icon="BookmarkPlus" name={"Save " + chat.title + " as a card"} action={() => pin(chat.title)} />}
     </View>
   );
 }
@@ -141,11 +141,11 @@ export function Chats({
         />
       ))}
       {agents.length > limit && (
-        <Button text={`이전 대화 ${agents.length - limit}개 더 보기`} action={() => more(limit + 20)} />
+        <Button text={`Show earlier chats (${agents.length - limit})`} action={() => more(limit + 20)} />
       )}
       {!agents.length && (
         <Label muted small>
-          표시할 대화가 없습니다.
+          No chats to show.
         </Label>
       )}
     </>

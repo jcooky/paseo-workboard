@@ -9,7 +9,7 @@ export default function contribute(client: PluginClientContext) {
     client.addSidebarView({
       id: "board",
       title: "Workboard",
-      description: "자동 대화 기록, 주제별 실험과 자유 편집 보드를 엽니다.",
+      description: "Open chat history, experiments by topic and the shared HTML board.",
       Component: Sidebar,
     }),
     client.addWorkspacePanel({
@@ -21,7 +21,7 @@ export default function contribute(client: PluginClientContext) {
     }),
     client.addWorkspacePanel({
       id: panelId,
-      title: "Workboard 상세",
+      title: "Workboard details",
       icon: "PanelsTopLeft",
       locations: ["workspace"],
       params: detailParams,
@@ -31,7 +31,7 @@ export default function contribute(client: PluginClientContext) {
       id: "open-board",
       title: "Open Workboard",
       icon: "PanelsTopLeft",
-      keywords: ["리서치", "보드", "할 일", "연구", "todo", "history"],
+      keywords: ["research", "board", "tasks", "experiments", "todo", "history"],
       context: "workspace",
       onSelect: ({ workspaceLayout }) => {
         workspaceLayout.open({ panelId: "board" }, { placement: { type: "explorer" } });

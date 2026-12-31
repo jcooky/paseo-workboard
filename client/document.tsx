@@ -13,11 +13,11 @@ import { Page } from "./frame";
 
 type Mode = "menu" | "view" | "targets" | "legacy" | "edit" | "history" | "project";
 const stub =
-  '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>작업에 맞게 이 화면을 바꿔 보세요.</p>\n</main>';
+  '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>Customize this page for your task.</p>\n</main>';
 const empty: Signal[] = [];
 type Api = (op: Action) => Promise<Result>;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const stamp = (value: string) => new Date(value).toLocaleString();
+const stamp = (value: string) => new Date(value).toLocaleString("en-US");
 function Source({ text }: { text: string }) {
   const { colors: c, fontSize } = useTheme();
   return (
@@ -83,7 +83,7 @@ function History({
   });
   const restore = useMutation({
     mutationFn: async (v: number) => {
-      const result = await call({ op: "restore", base: head, version: v, reason: "이력에서 복원" });
+      const result = await call({ op: "restore", base: head, version: v, reason: "Restore from history" });
       await refresh();
       if (result.conflict) throw Error(result.conflict);
       back();
@@ -93,7 +93,7 @@ function History({
   return (
     <>
       <Top
-        title={choice ? "변경 비교" : "수정 이력 / " + buildLabel}
+        title={choice ? "Compare changes" : "Revision history / " + buildLabel}
         back={
           choice
             ? () => {
@@ -115,12 +115,12 @@ function History({
               {choice.author} / {stamp(choice.at)}
             </Label>
             {"id" in choice ? (
-              <Hint text={choice.cause + " / 초안 " + choice.id} />
+              <Hint text={choice.cause + " / Draft " + choice.id} />
             ) : (
               choice.version !== head && (
                 <Button
                   icon="History"
-                  text={confirm ? "새 버전으로 복원 확인" : "문서 #" + choice.version + " 복원"}
+                  text={confirm ? "Confirm restore as a new revision" : "Restore revision #" + choice.version}
                   disabled={restore.isPending}
                   action={() => (confirm ? restore.mutate(choice.version) : ask(true))}
                 />
@@ -130,13 +130,13 @@ function History({
               <>
                 <Label strong>
                   {"id" in choice
-                    ? "편집 시작 후 바뀐 내용"
+                    ? "Changes since you started editing"
                     : choice.version === head
-                      ? "직전 버전에서 바뀐 내용"
-                      : "현재 버전과의 차이"}
+                      ? "Changes since the previous revision"
+                      : "Differences from the current revision"}
                 </Label>
                 <Source text={detail.data.diff ?? ""} />
-                <Label strong>{"id" in choice ? "저장되지 않은 초안" : "원본 HTML"}</Label>
+                <Label strong>{"id" in choice ? "Unsaved draft" : "Original HTML"}</Label>
                 <Source text={detail.data.html ?? ""} />
               </>
             )}
@@ -152,7 +152,7 @@ function History({
                   style={{ backgroundColor: c.surface1, padding: 9, borderRadius: 8 }}
                 >
                   <Label strong>
-                    충돌 초안 {d.id} / {d.target ? "#" + d.target : "전체"}
+                    Conflict draft {d.id} / {d.target ? "#" + d.target : "Full page"}
                   </Label>
                   <Label small muted>
                     {d.cause}
@@ -167,22 +167,22 @@ function History({
                 style={{ borderBottomWidth: 1, borderColor: c.border, gap: 4, paddingVertical: 8 }}
               >
                 <Label strong>
-                  문서 #{v.version} {v.target ? "#" + v.target : "전체"} {v.reason}
+                  Revision #{v.version} {v.target ? "#" + v.target : "Full page"} {v.reason}
                 </Label>
                 <Label small muted>
                   {v.author}
                 </Label>
                 <Label small muted>
                   {stamp(v.at)}
-                  {v.base !== v.parent ? " / 문서 #" + v.base + "에서 병합" : ""}
+                  {v.base !== v.parent ? " / Merged from #" + v.base : ""}
                 </Label>
               </Pressable>
             ))}
-            {!rows.length && !list.isPending && <Label muted>저장된 버전이 없습니다.</Label>}
+            {!rows.length && !list.isPending && <Label muted>No saved revisions.</Label>}
             {rows.length > 0 && rows[rows.length - 1].version > 1 && (
-              <Button text="이전 버전" action={() => older(rows[rows.length - 1].version)} />
+              <Button text="Older revisions" action={() => older(rows[rows.length - 1].version)} />
             )}
-            {!!before && <Button text="최신 버전" action={() => older(undefined)} />}
+            {!!before && <Button text="Latest revisions" action={() => older(undefined)} />}
           </>
         )}
       </ScrollView>
@@ -227,19 +227,19 @@ function Project({
   });
   return (
     <>
-      <Top title="프로젝트 파일" back={back} />
+      <Top title="Project files" back={back} />
       <ScrollView contentContainerStyle={{ gap: 12, padding: 14 }}>
         <Label strong>.paseo-workboard/board.html</Label>
-        <Label muted>선택한 작업공간 폴더에 저장합니다. 코드와 함께 Git에 추가하기 전 내용을 확인하세요.</Label>
+        <Label muted>Files are saved in the selected workspace. Review them before committing to Git.</Label>
         {(info.error || save.error) && <Hint text={errorText(info.error || save.error)} />}
         {info.data && (
           <>
             <Label small>
-              문서 #{info.data.version} / {info.data.file ? "기존 파일 있음" : "파일 없음"}
+              Revision #{info.data.version} / {info.data.file ? "File exists" : "No file"}
             </Label>
             <Button
               icon={history ? "SquareCheck" : "Square"}
-              text="전체 HTML 이력 포함"
+              text="Include HTML history"
               action={() => {
                 set(!history);
                 select(undefined);
@@ -247,42 +247,42 @@ function Project({
               disabled={save.isPending}
             />
             {history && (
-              <Hint text="history.jsonl에 과거 내용과 작성자 ID가 포함됩니다. 전체 이력 가져오기는 빈 보드에서만 가능합니다." />
+              <Hint text="history.jsonl includes previous content and author IDs. Only an empty board can import full history." />
             )}
             <Label small muted>
-              대화 흐름, 실험 기록, 실시간 수치와 충돌 초안은 내보내지 않습니다. 가져온 HTML의 스크립트가 격리된
-              화면에서 실행됩니다.
+              Exports exclude chats, experiments, live data and conflict drafts.
+              Scripts in imported HTML run in an isolated frame.
             </Label>
             {choice ? (
               <>
                 <Hint
                   text={
                     choice === "import"
-                      ? "신뢰하는 HTML인지 확인하세요. 보드에 가져올까요?"
+                      ? "Only import HTML you trust. Import it into this board?"
                       : info.data.file
-                        ? "기존 프로젝트 파일을 교체할까요?"
-                        : "프로젝트에 파일을 쓸까요?"
+                        ? "Replace existing project files?"
+                        : "Write files to the project?"
                   }
                 />
-                <Button text="확인" active action={() => save.mutate(choice)} disabled={save.isPending} />
-                <Button text="취소" action={() => select(undefined)} disabled={save.isPending} />
+                <Button text="Confirm" active action={() => save.mutate(choice)} disabled={save.isPending} />
+                <Button text="Cancel" action={() => select(undefined)} disabled={save.isPending} />
               </>
             ) : (
               <>
                 <Button
-                  text="내보내기"
+                  text="Export"
                   icon="Upload"
                   active
                   action={() => select("export")}
                   disabled={!info.data.version}
                 />
-                <Button text="가져오기" icon="Download" action={() => select("import")} disabled={!info.data.file} />
+                <Button text="Import" icon="Download" action={() => select("import")} disabled={!info.data.file} />
               </>
             )}
           </>
         )}
         <Button
-          text="파일 상태 새로고침"
+          text="Refresh file status"
           action={() => {
             select(undefined);
             save.reset();
@@ -403,7 +403,7 @@ export function Document({
   }
   const save = useMutation({
     mutationFn: async () => {
-      const edit = { base, html: draft, reason: reason.trim() || "HTML 편집" };
+      const edit = { base, html: draft, reason: reason.trim() || "Edit HTML" };
       const res = await call(target ? { op: "patch", target, ...edit } : { op: "write", ...edit });
       if (res.conflict) {
         warn(res);
@@ -417,19 +417,19 @@ export function Document({
     const itemStyle = { justifyContent: "flex-start", minHeight: 40, backgroundColor: c.surface0 } as const;
     return (
       <>
-        <Top title="보드 관리" back={back} />
+        <Top title="Manage board" back={back} />
         <ScrollView contentContainerStyle={{ padding: 10, gap: 3 }}>
           <Button
             style={itemStyle}
             icon="Code"
-            text="HTML 편집"
+            text="Edit HTML"
             disabled={state.isPending || !!state.error || (!!head && !doc.data)}
             action={() => start(doc.data?.html ?? stub)}
           />
           <Button
             style={itemStyle}
             icon="Scan"
-            text="편집 영역"
+            text="Editable regions"
             disabled={!head || !doc.data}
             action={() => {
               note("");
@@ -439,24 +439,24 @@ export function Document({
           <Button
             style={itemStyle}
             icon="History"
-            name="수정 이력"
-            text={"수정 이력" + (head ? "  #" + head : "")}
+            name="Revision history"
+            text={"Revision history" + (head ? " #" + head : "")}
             action={() => visit("history")}
           />
-          <Button style={itemStyle} icon="GitBranch" text="프로젝트 파일" action={() => setMode("project")} />
+          <Button style={itemStyle} icon="GitBranch" text="Project files" action={() => setMode("project")} />
           <View style={{ height: 1, backgroundColor: c.border, marginVertical: 6 }} />
           {!!head && (
             <Button
               style={itemStyle}
               icon="ListChecks"
-              text="자동 요약"
+              text="Automatic summary"
               action={() => {
                 select("summary");
                 setMode("view");
               }}
             />
           )}
-          <Button style={itemStyle} icon="MessagesSquare" text="대화 및 기존 보드" action={() => setMode("legacy")} />
+          <Button style={itemStyle} icon="MessagesSquare" text="Chats and legacy board" action={() => setMode("legacy")} />
           <Label small muted style={{ padding: 10 }}>
             Workboard {buildLabel}
           </Label>
@@ -467,13 +467,13 @@ export function Document({
   if (mode === "targets")
     return (
       <>
-        <Top title="편집 영역" back={back} />
+        <Top title="Editable regions" back={back} />
         <ScrollView contentContainerStyle={{ gap: 12, padding: 12 }}>
           <Label small muted>
-            ID는 협업을 위한 표시입니다. 누구나 다른 영역을 도울 수 있습니다. 함께 바꿀 HTML, style, script에는 각각
-            ID를 붙이세요.
+            IDs help coordinate edits. Anyone can contribute to any region. Give each HTML element, style block and
+            script its own ID to edit them together.
           </Label>
-          {!doc.data?.ids?.length && <Label>HTML에 명시적인 닫는 태그와 고유한 id를 추가하세요.</Label>}
+          {!doc.data?.ids?.length && <Label>Add unique IDs and explicit closing tags to the HTML.</Label>}
           {doc.data?.ids?.map((id) => (
             <View key={id} style={{ ...row, flexWrap: "wrap" }}>
               <Label strong style={grow}>
@@ -481,16 +481,16 @@ export function Document({
               </Label>
               <Button
                 icon="Copy"
-                text="요청 복사"
-                name={id + " 요청 복사"}
+                text="Copy request"
+                name={"Copy request for #" + id}
                 action={async () => {
                   try {
                     await copyText(
-                      "Workboard에서 #" +
+                      "Please help with #" +
                         id +
-                        " 중심으로 도와주세요. 최신 문서를 읽고 관련 영역도 필요하면 함께 수정하세요. 단일 변경은 workboard_patch, 관련 HTML, CSS, JS 변경은 workboard_patch_many로 묶어 주세요. 충돌하면 두 변경을 보존하고 필요하면 독립된 ID를 제안하세요.",
+                        " on Workboard. Read the latest document and edit related regions as needed. Use workboard_patch for one change or workboard_patch_many for related HTML, CSS and JS edits. If changes conflict, preserve both contributions and suggest separate IDs where useful.",
                     );
-                    note("#" + id + " 요청을 복사했습니다.");
+                    note("Copied the request for #" + id + ".");
                   } catch (e) {
                     note(errorText(e));
                   }
@@ -498,7 +498,7 @@ export function Document({
               />
               <Button
                 icon="Code"
-                name={id + " 편집"}
+                name={"Edit #" + id}
                 action={async () => {
                   try {
                     const item = await call({ op: "read", target: id, version: head });
@@ -517,7 +517,7 @@ export function Document({
   if (mode === "legacy")
     return (
       <>
-        <Top title="대화 및 기존 보드" back={back} />
+        <Top title="Chats and legacy board" back={back} />
         <View style={grow}>{legacy}</View>
       </>
     );
@@ -527,15 +527,15 @@ export function Document({
   if (mode === "edit")
     return (
       <>
-        <Top title={(target ? "#" + target : "편집") + " #" + base} back={back}>
+        <Top title={(target ? "#" + target : "Edit") + " #" + base} back={back}>
           <Button
             icon={preview ? "Code" : "Eye"}
-            name={preview ? "소스" : "미리보기"}
+            name={preview ? "Source" : "Preview"}
             action={() => showPreview(!preview)}
           />
           <Button
             active
-            text="저장"
+            text="Save"
             disabled={save.isPending || (!target && !draft.trim()) || !!conflict}
             action={() => save.mutate()}
           />
@@ -546,7 +546,7 @@ export function Document({
             <Hint text={conflict.conflict + " " + conflict.advice} />
             <Source text={conflict.diff ?? ""} />
             <Button
-              text="초안을 이력에 남기고 최신 문서 열기"
+              text="Keep draft and open latest"
               disabled={!doc.data?.html || doc.data.version !== head || head === base}
               action={() => start(doc.data?.html ?? "")}
             />
@@ -558,10 +558,10 @@ export function Document({
           <View style={{ flex: 1, padding: 8, gap: 8 }}>
             {!!target && (
               <Label small muted>
-                #{target} 안쪽 HTML만 수정합니다. 미리보기에는 이 영역만 표시됩니다.
+                Only the HTML inside #{target} can be edited here. The preview shows this region alone.
               </Label>
             )}
-            <Field placeholder="변경 이유" maxLength={240} value={reason} onChangeText={describe} />
+            <Field placeholder="Reason for change" maxLength={240} value={reason} onChangeText={describe} />
             <Field
               placeholder="HTML"
               value={draft}
@@ -578,10 +578,10 @@ export function Document({
   return (
     <>
       {run ? null : tab === "board" && wide ? (
-        <Top title={title} back={leave} backLabel="이전 화면으로 돌아가기">
-          <Button icon="Search" name="대화 검색" action={() => visit("log")} />
-          <Button icon="FlaskConical" name="실험 목록" action={() => visit("runs")} />
-          <Button icon="History" name="수정 이력" action={() => visit("history")} />
+        <Top title={title} back={leave} backLabel="Back to the previous view">
+          <Button icon="Search" name="Search chats" action={() => visit("log")} />
+          <Button icon="FlaskConical" name="Experiments" action={() => visit("runs")} />
+          <Button icon="History" name="Revision history" action={() => visit("history")} />
         </Top>
       ) : tab === "board" ? (
         <View
@@ -599,30 +599,30 @@ export function Document({
             onPress={spaces}
             disabled={!spaces}
             accessibilityRole={spaces ? "button" : "header"}
-            accessibilityLabel={spaces ? "작업공간 전환" : title}
+            accessibilityLabel={spaces ? "Switch workspace" : title}
           >
             <Label lines={1} strong style={{ flexShrink: 1 }}>
               {title}
             </Label>
             {spaces && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={13} />}
           </Pressable>
-          <Button icon="Maximize2" text="자세히" name="보드 자세히 보기" action={() => visit("board")} />
-          <Button icon="Search" name="대화 검색" action={() => visit("log")} />
-          <Button icon="FlaskConical" name="실험 목록" action={() => visit("runs")} />
-          <Button icon="Ellipsis" name="보드 관리" action={() => setMode("menu")} />
+          <Button icon="Maximize2" text="Details" name="View board details" action={() => visit("board")} />
+          <Button icon="Search" name="Search chats" action={() => visit("log")} />
+          <Button icon="FlaskConical" name="Experiments" action={() => visit("runs")} />
+          <Button icon="Ellipsis" name="Manage board" action={() => setMode("menu")} />
         </View>
       ) : (
         <Top
-          title={tab === "runs" ? "실험 목록" : tab === "log" ? "대화 기록" : "자동 요약"}
+          title={tab === "runs" ? "Experiments" : tab === "log" ? "Chat history" : "Automatic summary"}
           back={up}
-          backLabel="이전 화면으로 돌아가기"
+          backLabel="Back to the previous view"
         />
       )}
       {(state.error || doc.error) && (
         <>
           <Hint text={errorText(state.error || doc.error)} />
           <Button
-            text="다시 시도"
+            text="Retry"
             action={() => {
               void refresh();
               if (head) void doc.refetch();
@@ -645,7 +645,7 @@ export function Document({
             <Page key="custom" detail={wide} source={doc.data.html} data={live} onExperiment={onExperiment} />
           ) : state.isPending || head > 0 ? (
             <Label small muted style={{ padding: 16 }}>
-              보드를 읽는 중…
+              Loading board…
             </Label>
           ) : null
         }

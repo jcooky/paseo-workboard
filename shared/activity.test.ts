@@ -25,12 +25,12 @@ const plan = {
 const one = (f: Feed, notes: Progress[] = [], runs: Run[] = []) => activities([a], { [a.key]: f }, notes, runs)[0];
 test("running without a plan or report uses only a public status, never chat content or guessed percent", () => {
   const item = one(feed());
-  assert.equal(item.label, "작업 중");
+  assert.equal(item.label, "Working");
   assert.equal(item.counts, undefined);
   assert.doesNotMatch(JSON.stringify(item), /private/);
-  assert.equal(one(feed({ action: actionName("search") })).label, "자료 확인 중");
-  assert.equal(actionName("private path"), "도구 사용 중");
-  assert.equal(one(feed({ live: { ...feed().live!, attentionReason: "permission" } })).label, "승인 대기");
+  assert.equal(one(feed({ action: actionName("search") })).label, "Searching");
+  assert.equal(actionName("private path"), "Using a tool");
+  assert.equal(one(feed({ live: { ...feed().live!, attentionReason: "permission" } })).label, "Awaiting approval");
 });
 test("automatic checklist, experiment fallback and explicit checkpoints with real counts", () => {
   const live = one(feed({ plan }));
@@ -58,10 +58,10 @@ test("new questions never reuse the old plan or checkpoint, even during a pendin
 });
 test("cancel, failure, and idle do not imply success even if work was reported", () => {
   assert.equal(one(feed({ outcome: "failed" }), [{ ...note, phase: "finish" }]).tone, "danger");
-  assert.equal(one(feed({ outcome: "canceled" }), [note]).label, "응답 중단");
-  assert.equal(one(feed({ outcome: "completed" }), [note]).label, "마지막 기록");
-  assert.equal(one(feed({ outcome: "completed" }), [{ ...note, phase: "blocked" }]).label, "확인 필요");
-  assert.equal(one(feed({ outcome: "completed" }), [{ ...note, phase: "finish" }]).label, "작업 결과");
+  assert.equal(one(feed({ outcome: "canceled" }), [note]).label, "Response stopped");
+  assert.equal(one(feed({ outcome: "completed" }), [note]).label, "Last update");
+  assert.equal(one(feed({ outcome: "completed" }), [{ ...note, phase: "blocked" }]).label, "Needs attention");
+  assert.equal(one(feed({ outcome: "completed" }), [{ ...note, phase: "finish" }]).label, "Result");
   assert.equal(one(feed({ outcome: "completed" })), undefined);
 });
 test("multiple visible agents keep separate notes, active work outranks old results", () => {

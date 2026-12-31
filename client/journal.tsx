@@ -82,7 +82,7 @@ const Observer = memo(function Observer({
         const data = await readJournal(
           (options) =>
             schedule(() => {
-              if (!live()) throw Error("읽기 취소");
+              if (!live()) throw Error("Read canceled");
               return timeline.refetch(options);
             }),
           old,
@@ -103,7 +103,7 @@ const Observer = memo(function Observer({
             plan: data.plan,
             switching: false,
             loading: false,
-            error: connected ? undefined : "실시간 연결 재시도 중",
+            error: connected ? undefined : "Reconnecting to live updates",
           });
         }
       } catch (e) {
@@ -122,7 +122,7 @@ const Observer = memo(function Observer({
       connected = false;
       subscription?.();
       subscription = undefined;
-      post({ error: "실시간 연결 재시도 중" });
+      post({ error: "Reconnecting to live updates" });
       if (!old && !busy && !timer) later();
       retry = setTimeout(() => {
         retry = undefined;
@@ -216,10 +216,10 @@ function Runs({ items, inspect, open }: { items: Run[]; inspect: (id: string) =>
                   {r.note}
                 </Label>
                 <Label small muted>
-                  {r.source ? "대화 탭 열기" : "실험 기록 보기"} ›
+                  {r.source ? "Open chat" : "View experiment history"} ›
                 </Label>
               </Pressable>
-              {r.source && <Button icon="History" name={r.title + " 실험 기록"} action={() => inspect(r.id)} />}
+              {r.source && <Button icon="History" name={"Experiment history for " + r.title} action={() => inspect(r.id)} />}
             </View>
           ))}
         </View>
@@ -235,7 +235,7 @@ async function allRuns(call: Api, id?: string) {
     records.push(...(page.runs ?? []));
     if (!page.more) return records;
     const last = records.at(-1)?.seq;
-    if (!last || (before && last >= before)) throw Error("실험 목록의 위치를 확인할 수 없습니다.");
+    if (!last || (before && last >= before)) throw Error("Could not locate the next page of experiments.");
     before = last;
   }
 }
@@ -400,7 +400,7 @@ export function JournalView({
             contentContainerStyle={{ gap: 8, padding: 12, paddingBottom: 28 }}
           >
             <Field
-              placeholder={experiments ? "주제, 실험명, 결과 검색" : "전체 질문과 답변 검색"}
+              placeholder={experiments ? "Search topics, runs and results" : "Search questions and answers"}
               value={query}
               onChangeText={(text) => {
                 search(text);
@@ -409,7 +409,7 @@ export function JournalView({
             />
             {pending && (
               <Label small muted>
-                이전 대화를 불러오는 중…
+                Loading earlier chats…
               </Label>
             )}
             {errors.map((a) => (
@@ -420,7 +420,7 @@ export function JournalView({
             {experiments ? (
               <>
                 <View style={{ ...row, flexWrap: "wrap", gap: 4 }}>
-                  {Object.entries({ "": "전체", ...stages }).map(([id, name]) => (
+                  {Object.entries({ "": "All", ...stages }).map(([id, name]) => (
                     <Button
                       key={id}
                       text={name}
@@ -437,30 +437,30 @@ export function JournalView({
                   <Runs items={runs} inspect={inspect} open={openExperiment} />
                 ) : (
                   <Label small muted>
-                    {list.isPending ? "실험 기록 확인 중…" : "해당하는 실행 기록이 없습니다."}
+                    {list.isPending ? "Loading experiment history…" : "No matching runs."}
                   </Label>
                 )}
                 {results.length > 0 && !q && (
                   <Button
                     icon={mentions ? "ChevronUp" : "ChevronDown"}
-                    text={"관련 대화 " + results.length + "건"}
+                    text={"Related chats (" + results.length + ")"}
                     action={() => toggleMentions(!mentions)}
                   />
                 )}
                 {showTurns && results.length > 0 && (
                   <Label muted small>
-                    대화에서 키워드로 찾았습니다. 예시나 계획도 포함될 수 있습니다.
+                    Keyword matches can include examples and plans.
                   </Label>
                 )}
               </>
             ) : (
               <Label small muted>
-                {agents.length}개 대화 / 질문 {results.length}건
+                Chats ({agents.length}) / Questions ({results.length})
               </Label>
             )}
             {!experiments && !results.length && !pending && (
               <Label muted>
-                {q || experiments ? "일치하는 대화가 없습니다." : "첫 질문부터 이곳에 자동으로 표시합니다."}
+                {q || experiments ? "No matching chats." : "Your first question will appear here automatically."}
               </Label>
             )}
             {showTurns &&
@@ -491,7 +491,7 @@ export function JournalView({
                 );
               })}
             {showTurns && results.length > limit && (
-              <Button text={"이전 기록 더 보기 (" + (results.length - limit) + ")"} action={() => more(limit + 40)} />
+              <Button text={"Show earlier results (" + (results.length - limit) + ")"} action={() => more(limit + 40)} />
             )}
           </ScrollView>
         )}

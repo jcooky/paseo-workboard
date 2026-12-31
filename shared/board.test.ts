@@ -38,9 +38,9 @@ test("independent item keys preserve other plugins, and fields missing from shor
   assert.deepEqual(data.unrelated, { keep: true });
 });
 test("hidden custom lists keep their cards across rename and reorder", () => {
-  const extra = { kind: "note", id: "papers", title: "읽을 논문", hidden: true };
+  const extra = { kind: "note", id: "papers", title: "Reading list", hidden: true };
   const sections = move([extra, ...initialSections], 0, 1);
-  const board = readBoard({ [LAYOUT]: sections, [PREFIX + "a"]: { section: "papers", title: "문헌 자료" } });
+  const board = readBoard({ [LAYOUT]: sections, [PREFIX + "a"]: { section: "papers", title: "References" } });
   assert.equal(board.sections[1].hidden, true);
   assert.equal(board.entries[0].card.section, "papers");
   assert.equal(move(sections, 0, -1), sections);
@@ -61,9 +61,9 @@ test("malformed, duplicate and unknown sections are isolated", () => {
   assert.deepEqual(data[LAYOUT], []);
 });
 test("trim, bound fields and accept only HTTP(S) sources", () => {
-  const card = { title: "  읽을거리  ", section: "research" };
+  const card = { title: "  Reading  ", section: "research" };
   for (const url of ["https://example.com/a", "http://localhost:9000/a", ""])
-    assert.equal(cardSchema.parse({ ...card, url }).title, "읽을거리");
+    assert.equal(cardSchema.parse({ ...card, url }).title, "Reading");
   for (const url of ["javascript:alert(1)", "file:///tmp/example", "https://", "data:,abc", "https://example.org/ a"])
     assert(!cardSchema.safeParse({ ...card, url }).success);
   assert(!cardSchema.safeParse({ ...card, body: "a".repeat(4001) }).success);

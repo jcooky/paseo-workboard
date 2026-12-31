@@ -123,7 +123,7 @@ export function cancelJump() {
 // A tab may be mounted after openAgent returns. Only the latest navigation can scroll.
 export function requestJump(chat: Chat, locate: () => Jump | undefined, report: (text: string) => void) {
   if (Platform.OS !== "web") {
-    report("이 기기에서는 대화 탭만 열 수 있습니다.");
+    report("This device supports opening the chat tab only.");
     return;
   }
   cancelJump();
@@ -135,11 +135,11 @@ export function requestJump(chat: Chat, locate: () => Jump | undefined, report: 
       try {
         const via = reveal(chat, target, picker);
         if (via) {
-          report((via === "outline" ? "채팅 개요" : "대화 본문") + " / " + target.position + "번째 질문");
+          report((via === "outline" ? "Chat outline" : "Chat") + " / Question " + target.position);
           return;
         }
       } catch {
-        report("대화 탭에서 시작 질문을 확인해 주세요.");
+        report("Look for the starting question in the chat tab.");
         return;
       }
     }
@@ -149,8 +149,8 @@ export function requestJump(chat: Chat, locate: () => Jump | undefined, report: 
     }
     report(
       target
-        ? "채팅 개요에서 직접 " + target.position + "번째 질문을 선택하세요."
-        : "시작 질문을 확인하지 못했습니다. 대화 기록과 연결을 확인하세요.",
+        ? "Select question " + target.position + " in the chat outline."
+        : "Could not locate the starting question. Check the chat history and the link.",
     );
   }
   timer = setTimeout(attempt, 60);

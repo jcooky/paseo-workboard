@@ -14,7 +14,7 @@ const clean = (s: string, n = 84) => {
   return line.length > n ? line.slice(0, n - 1).trimEnd() + "…" : line;
 };
 const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const state = { running: "진행 중", planned: "예정", failed: "실패", completed: "완료", canceled: "취소" };
+const state = { running: "In progress", planned: "Planned", failed: "Failed", completed: "Completed", canceled: "Canceled" };
 export function overview(
   turns: Turn[],
   plan: Plan | undefined,
@@ -35,27 +35,28 @@ export function overview(
   const focus = step?.text || featured?.title || clean(latest, 105).replace(/([.!?])\s.*/, "$1") || turn?.prompt;
   const title = step
     ? step.status === "in_progress"
-      ? "진행 중"
-      : "다음 할 일"
+      ? "In progress"
+      : "Next task"
     : running
-      ? "실행 중"
+      ? "Running"
       : latest
-        ? "최근 소식"
+        ? "Latest update"
         : turn
-          ? "최근 요청"
+          ? "Latest request"
           : runs.length
-            ? "최근 실험"
-            : "작업 요약";
+            ? "Latest experiment"
+            : "Work summary";
   const text = (value: string, n = 84) => escaped(clean(value, n));
   const percent = active.length ? Math.floor((100 * done) / active.length) : 0;
   const recent = [...runs.filter((r) => r.status === "running"), ...runs.filter((r) => r.status !== "running")]
     .filter((r) => r !== featured)
     .slice(0, compact ? (featured ? 0 : 1) : 3);
   const items = todo.filter((t) => t !== step).slice(0, compact ? 0 : 2);
+  // Skip replies that end with the Korean polite future suffix.
   const previous = turns
     .slice(1, compact ? 1 : 8)
     .map((t) => clean(previewText(t, ""), 140).replace(/([.!?])\s.*/, "$1"))
-    .filter((t, i, all) => t.length > 4 && t !== focus && !/겠습니다[.!]?$/.test(t) && all.indexOf(t) === i)
+    .filter((t, i, all) => t.length > 4 && t !== focus && !/\uaca0\uc2b5\ub2c8\ub2e4[.!]?$/.test(t) && all.indexOf(t) === i)
     .slice(0, 2);
   return `<style>
    body{max-width:46rem;margin:auto;padding:16px;font-size:13px;line-height:1.52;word-break:keep-all}
@@ -75,16 +76,16 @@ export function overview(
     live
       ? ""
       : `<h2>${title}</h2>
-  <p>${featured ? `<button data-workboard-experiment="${featured.id}">${text(featured.title, 105)}</button>` : focus ? text(focus, 105) : waiting ? "작업을 확인하고 있습니다." : "대화를 시작하면 여기에 작업 현황이 표시됩니다."}</p>`
+  <p>${featured ? `<button data-workboard-experiment="${featured.id}">${text(featured.title, 105)}</button>` : focus ? text(focus, 105) : waiting ? "Checking for updates…" : "Start a chat to see progress here."}</p>`
   }
   ${
     active.length
-      ? `<section><div class="row"><b class="name">${percent}%</b><small>할 일 ${done} / ${active.length} 완료</small></div>
-    <div class="track" role="progressbar" aria-label="할 일" aria-valuenow="${percent}"><div style="width:${percent}%"></div></div>
+      ? `<section><div class="row"><b class="name">${percent}%</b><small>${done} / ${active.length} ${active.length === 1 ? "task" : "tasks"} complete</small></div>
+    <div class="track" role="progressbar" aria-label="Tasks" aria-valuenow="${percent}"><div style="width:${percent}%"></div></div>
     ${items.map((t) => `<div class="row"><span class="bullet">○</span><span>${text(t.text, 54)}</span></div>`).join("")}</section>`
       : ""
   }
-  ${recent.length ? `<section><h2>실험</h2>${recent.map((r) => `<button class="row" data-workboard-experiment="${r.id}"><span class="name">${text(r.title, 47)}</span><small class="${r.status in state ? r.status : ""}">${state[r.status]}</small></button>`).join("")}</section>` : ""}
-  ${!active.length && previous.length ? `<section><h2>이전 작업</h2>${previous.map((s) => `<div class="row"><span class="bullet">–</span><span>${text(s, 68)}</span></div>`).join("")}</section>` : ""}
-  ${problem ? "<footer>일부 기록을 불러오지 못했습니다. 검색이나 실험 목록에서 확인하세요.</footer>" : waiting ? "<footer>이전 기록을 확인하고 있습니다.</footer>" : ""}`;
+  ${recent.length ? `<section><h2>Experiments</h2>${recent.map((r) => `<button class="row" data-workboard-experiment="${r.id}"><span class="name">${text(r.title, 47)}</span><small class="${r.status in state ? r.status : ""}">${state[r.status]}</small></button>`).join("")}</section>` : ""}
+  ${!active.length && previous.length ? `<section><h2>Earlier work</h2>${previous.map((s) => `<div class="row"><span class="bullet">–</span><span>${text(s, 68)}</span></div>`).join("")}</section>` : ""}
+  ${problem ? "<footer>Some records could not be loaded. Check Search or Experiments.</footer>" : waiting ? "<footer>Loading earlier activity…</footer>" : ""}`;
 }

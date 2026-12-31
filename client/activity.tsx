@@ -38,7 +38,7 @@ function Status({ item, compact = false, others = 0 }: { item: Activity; compact
       {counts && (
         <View
           accessibilityRole="progressbar"
-          accessibilityLabel="작업 진행"
+          accessibilityLabel="Task progress"
           accessibilityValue={{ min: 0, now: counts.done, max: counts.total }}
           style={{ height: 4, borderRadius: 2, backgroundColor: c.border, overflow: "hidden" }}
         >
@@ -59,7 +59,7 @@ export function ActivityLine({ items }: { items: Activity[] }) {
       {items.length > 0 && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="작업 상세 보기"
+          accessibilityLabel="View task details"
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen(true)}
           style={({ pressed }) => ({
@@ -73,10 +73,10 @@ export function ActivityLine({ items }: { items: Activity[] }) {
           <Status item={items[0]} compact others={items.length - 1} />
         </Pressable>
       )}
-      <Modal title="작업 상세" open={open} onOpenChange={setOpen}>
+      <Modal title="Task details" open={open} onOpenChange={setOpen}>
         <Modal.Content>
           <ThemeContext.Provider value={theme}>
-            {!items.length && <Label muted>현재 표시할 작업이 없습니다.</Label>}
+            {!items.length && <Label muted>No tasks to show.</Label>}
             {items.map((item, i) => (
               <View
                 key={item.key}

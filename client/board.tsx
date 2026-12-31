@@ -61,7 +61,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
       await paseo.workspaces.ref(reference).setMetadata(patch);
       return true;
     } catch (e) {
-      fail("저장하지 못했습니다. " + (e instanceof Error ? e.message : String(e)));
+      fail("Could not save. " + (e instanceof Error ? e.message : String(e)));
       return false;
     } finally {
       busy.current = false;
@@ -80,7 +80,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
       />
     );
   if (!workspace)
-    return switchWorkspace ? <Workspaces select={switchWorkspace} /> : <Label muted>작업공간을 불러오는 중…</Label>;
+    return switchWorkspace ? <Workspaces select={switchWorkspace} /> : <Label muted>Loading workspace…</Label>;
   const { sections, entries, invalid, layoutValid } = readBoard(workspace.metadata);
   const research = sections.find((s) => s.kind === "research" && !s.hidden);
   const pin = research
@@ -90,7 +90,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
   const alert = !!error && (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="오류 닫기"
+      accessibilityLabel="Dismiss error"
       onPress={() => fail("")}
       style={{ padding: 10, backgroundColor: c.surface1 }}
     >
@@ -114,7 +114,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
   if (screen === "choose")
     return (
       <>
-        <Top title="계획을 볼 대화" back={back} />
+        <Top title="Choose a chat for the plan" back={back} />
         <ScrollView contentContainerStyle={{ padding: 12 }}>
           <Chats
             agents={agents}
@@ -129,9 +129,9 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
     );
   function sourceChat(id: string) {
     const chat = agents.find((a) => a.id === id);
-    if (!chat) fail("이 작업공간에서 원본 대화를 찾을 수 없습니다.");
+    if (!chat) fail("The original chat is unavailable in this workspace.");
     else if (openAgent) openAgent(chat);
-    else fail("이 화면에서는 대화 탭을 열 수 없습니다.");
+    else fail("This view cannot open chat tabs.");
   }
   return (
     <>
@@ -139,7 +139,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
         <Pressable
           accessibilityRole={switchWorkspace ? "button" : "header"}
           disabled={!switchWorkspace}
-          accessibilityLabel={switchWorkspace ? "작업공간 전환" : workspace.title}
+          accessibilityLabel={switchWorkspace ? "Switch workspace" : workspace.title}
           style={{ ...row, ...grow, minHeight: 32 }}
           onPress={() => show("workspaces")}
         >
@@ -148,7 +148,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
           </Label>
           {switchWorkspace && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={15} />}
         </Pressable>
-        <Button icon="SlidersHorizontal" name="보드 구성" disabled={!layoutValid} action={() => show("customize")} />
+        <Button icon="SlidersHorizontal" name="Customize board" disabled={!layoutValid} action={() => show("customize")} />
       </View>
       {alert}
       <ScrollView
@@ -157,7 +157,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
       >
         {(!layoutValid || invalid > 0) && (
           <Label small style={{ color: c.statusWarning }}>
-            읽을 수 없는 설정 또는 항목이 있어 원본을 유지했습니다.
+            Some settings or items could not be read. Their original values were preserved.
           </Label>
         )}
         {sections
@@ -185,7 +185,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
                 {isHistory ? (
                   <View style={{ gap: 4 }}>
                     {(agents.length > 3 || !!search) && (
-                      <Field placeholder="대화 제목, 제공자 검색" value={search} onChangeText={setSearch} />
+                      <Field placeholder="Search by chat title or provider" value={search} onChangeText={setSearch} />
                     )}
                     <Chats agents={matching} active={active} open={(chat) => sourceChat(chat.id)} pin={pin} />
                   </View>
@@ -194,7 +194,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
                     <Plan key={agent.key} agent={agent} choose={() => show("choose")} />
                   ) : (
                     <Label muted small>
-                      대화를 시작하면 계획을 확인할 수 있습니다.
+                      Start a chat to see its plan.
                     </Label>
                   )
                 ) : (
@@ -281,7 +281,7 @@ export function Panel({ theme, workspaceId, navigation }: PluginWorkspacePanelPr
             }
           />
         ) : (
-          <Label muted>작업공간을 불러오는 중…</Label>
+          <Label muted>Loading workspace…</Label>
         )}
       </View>
     </ThemeContext.Provider>
@@ -314,7 +314,7 @@ export function Details({
           </View>
         ) : (
           <Label muted style={{ padding: 16 }}>
-            작업공간을 불러오는 중…
+            Loading workspace…
           </Label>
         )}
       </View>

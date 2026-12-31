@@ -15,13 +15,13 @@ export function ProgressBar({ tickets }: { tickets: Ticket[] }) {
   return (
     <View
       accessibilityRole="progressbar"
-      accessibilityLabel="완료율"
+      accessibilityLabel="Completion"
       accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={{ gap: 6, paddingBottom: 5 }}
     >
       <View style={row}>
         <Label small muted style={grow}>
-          {done} / {segments.length} 완료
+          {done} / {segments.length} complete
         </Label>
         <Label strong style={{ fontVariant: ["tabular-nums"] }}>
           {percent}%
@@ -94,14 +94,14 @@ export function Plan({ agent, choose }: { agent: AgentRef; choose: () => void })
     <View style={{ gap: 5 }}>
       <View style={row}>
         <Button
-          name="계획 대화 선택"
+          name="Choose a chat for the plan"
           icon="ChevronDown"
-          text={title || "대화 선택"}
+          text={title || "Choose chat"}
           action={choose}
           style={{ ...grow, justifyContent: "flex-start" }}
         />
         <Button
-          name="계획 새로고침"
+          name="Refresh plan"
           icon="RefreshCw"
           action={() => {
             if (offline) setRetry((n) => n + 1);
@@ -111,7 +111,7 @@ export function Plan({ agent, choose }: { agent: AgentRef; choose: () => void })
       </View>
       {(offline || query.isError) && (
         <Label small style={{ color: c.statusDanger }}>
-          계획을 갱신할 수 없습니다. 새로고침을 눌러 주세요.
+          Could not update the plan. Try refreshing it.
         </Label>
       )}
       {tasks.length ? (
@@ -138,7 +138,7 @@ export function Plan({ agent, choose }: { agent: AgentRef; choose: () => void })
       ) : (
         !query.isError && (
           <Label small muted>
-            {query.isPending ? "계획을 읽는 중…" : "최근 기록에 에이전트가 올린 계획이 없습니다."}
+            {query.isPending ? "Loading plan…" : "No agent plan in recent activity."}
           </Label>
         )
       )}

@@ -33,7 +33,7 @@ function file(path: string, max: number) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat) return null;
   if (!stat.isFile() || stat.size > max || stat.nlink > 1)
-    throw Error("일반 파일만 열 수 있습니다. 파일 크기와 링크를 확인하세요. " + path);
+    throw Error("Only regular files are supported. Check the file size and any links. " + path);
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     return readFileSync(fd, "utf8");
@@ -43,7 +43,7 @@ function file(path: string, max: number) {
 }
 function files(dir: string) {
   const stat = lstatSync(dir, { throwIfNoEntry: false });
-  if (stat && !stat.isDirectory()) throw Error(folder + " 경로가 디렉터리가 아니거나 심볼릭 링크입니다.");
+  if (stat && !stat.isDirectory()) throw Error(folder + " must be a directory. Symbolic links are unsupported.");
   const html = file(join(dir, "board.html"), LIMIT);
   const log = file(join(dir, "history.jsonl"), maxLog);
   const token = createHash("sha256")
@@ -75,59 +75,59 @@ export function project(
   if (op.base !== head || op.token !== initial.token)
     return {
       version: head,
-      conflict: "문서 또는 프로젝트 파일이 바뀌었습니다.",
-      advice: "project status로 양쪽 버전을 확인한 뒤 다시 시도하세요.",
+      conflict: "The document or project files have changed.",
+      advice: "Check both versions with project status before retrying.",
     };
   if (op.action === "import") {
-    if (!initial.html) throw Error("가져올 board.html이 없습니다.");
+    if (!initial.html) throw Error("No board.html file to import.");
     if (!op.history)
       return store.edit(ws, author, {
         op: "write",
         base: head,
-        reason: op.reason || "Git에서 board.html 가져오기",
+        reason: op.reason || "Import board.html from Git",
         html: initial.html,
       });
-    if (!initial.log || head !== 0) throw Error("전체 이력은 비어 있는 보드에만 가져올 수 있습니다.");
+    if (!initial.log || head !== 0) throw Error("Only an empty board can import full history.");
     const rows = initial.log
       .trimEnd()
       .split("\n")
       .map((line, index) => {
         const row = item.parse(JSON.parse(line));
         if (row.version !== index + 1 || row.parent !== index || row.base < 0 || row.base > index)
-          throw Error("이력의 버전 연결이 올바르지 않습니다.");
+          throw Error("The history contains an invalid revision chain.");
         regions(row.html);
         return row;
       });
     if (rows[rows.length - 1].html !== initial.html)
-      throw Error("board.html과 이력의 최종 버전이 다릅니다. HTML만 가져오거나 이력을 다시 내보내세요.");
+      throw Error("board.html differs from the last revision. Import just the HTML or export history again.");
     return store.lock(() => {
-      if (store.head(ws) !== 0) throw Error("다른 편집자가 먼저 보드를 만들었습니다.");
+      if (store.head(ws) !== 0) throw Error("Another editor has already created the board.");
       const add = store.db.prepare(
         "INSERT INTO revisions(ws,version,parent,base,at,author,reason,target,html) VALUES(?,?,?,?,?,?,?,?,?)",
       );
       for (const r of rows) add.run(ws, r.version, r.parent, r.base, r.at, r.author, r.reason, r.target, r.html);
-      return { version: rows.length, summary: "Git 이력을 가져왔습니다. 작성자는 파일에 기록된 값입니다." };
+      return { version: rows.length, summary: "Imported history from Git. Author IDs come from the file." };
     });
   }
-  if (!head) throw Error("먼저 보드를 작성하세요.");
+  if (!head) throw Error("Create a board first.");
   if (initial.log !== null && !op.history)
-    throw Error("기존 history.jsonl이 있습니다. 이력 포함을 선택하거나 파일을 직접 정리하세요.");
+    throw Error("history.jsonl already exists. Include history or move the file aside.");
   const snapshot = store.read(ws, head);
   let log = "";
   if (op.history) {
     for (let v = 1; v <= head; v++) {
       log += JSON.stringify(store.read(ws, v)) + "\n";
-      if (log.length > maxLog) throw Error("전체 이력이 32 MiB를 넘습니다. HTML만 내보내세요.");
+      if (log.length > maxLog) throw Error("History exceeds 32 MiB. Export just the HTML.");
     }
-    if (Buffer.byteLength(log) > maxLog) throw Error("전체 이력이 32 MiB를 넘습니다.");
+    if (Buffer.byteLength(log) > maxLog) throw Error("History exceeds 32 MiB.");
   }
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  if (!lstatSync(dir).isDirectory()) throw Error("내보낼 경로를 확인하세요.");
+  if (!lstatSync(dir).isDirectory()) throw Error("Check the export directory.");
   const lock = join(dir, ".export.lock");
   const fd = openSync(lock, "wx", 0o600);
   try {
     if (files(dir).token !== initial.token || store.head(ws) !== head)
-      throw Error("다른 편집으로 내용이 바뀌었습니다. 파일을 다시 확인하세요.");
+      throw Error("Another edit changed the content. Check the files again.");
     if (op.history) save(dir, "history.jsonl", log);
     save(dir, "board.html", snapshot.html);
     return {
@@ -135,8 +135,8 @@ export function project(
       summary:
         folder +
         "/board.html" +
-        (op.history ? " 및 history.jsonl" : "") +
-        " 저장 완료. Git에는 아직 추가하지 않았습니다.",
+        (op.history ? " and history.jsonl" : "") +
+        " saved. Review the files before staging them in Git.",
     };
   } finally {
     closeSync(fd);
