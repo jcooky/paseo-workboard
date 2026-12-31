@@ -2,7 +2,7 @@
 
 Workboard gives each Paseo workspace a shared HTML page. Keep the current task and one key result in the sidebar, open **Details** to review past experiments, and jump from a result to the chat that prompted it. People and agents can edit the same page while long-running jobs publish updates.
 
-**Development build v0.1.0-r9** uses package version `0.1.0`. Development revisions, HTML revisions, experiment records and live data channels each have independent version numbers.
+**Development build v0.1.0-r10** uses package version `0.1.0`. Development revisions, HTML revisions, experiment records and live data channels each have independent version numbers.
 
 [Example board](examples/board.html) | [Agent guide](skills/paseo-workboard/SKILL.md) | [Contributing](CONTRIBUTING.md)
 
@@ -175,7 +175,7 @@ The job, a log watcher or an agent with access to the job must supply actual mea
 
 ## Storage and Git
 
-The daemon stores local history by workspace in `~/.local/state/paseo-workboard/workboard.sqlite`. Workspaces sharing a checkout still have separate histories. **Manage board → Project files** lets you explicitly import or export two text files at the workspace root.
+The daemon stores local history by workspace in `~/.local/state/paseo-workboard/workboard.sqlite`. Workspaces sharing a checkout still have separate histories. Builds before r10 also had a card view. Its cards stay in the workspace metadata under `paseo-workboard.item.*`, where `inspect_workspace` can read them. **Manage board → Project files** lets you explicitly import or export two text files at the workspace root.
 
 | File                             | Contents                                                                            |
 | -------------------------------- | ----------------------------------------------------------------------------------- |
