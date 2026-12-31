@@ -1,8 +1,8 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import { JSDOM } from "jsdom";
 import type { Jump } from "../shared/outline.ts";
-import { cancelJump, markers, startJump, type Node } from "./jump.ts";
+import { cancelJump, markers, type Node, startJump } from "./jump.ts";
 
 const chat = { hostId: "host", id: "a" };
 const target: Jump = { seq: 7, messageId: "m7", position: 2, count: 3 };
@@ -32,7 +32,9 @@ function page(t: test.TestContext, body: string, chats = [chat]) {
     const index = panes.findIndex((pane) => pane.contains(el));
     clicks.push((index < 0 ? "" : "pane " + index + " ") + el.dataset.testid);
   });
-  document.querySelectorAll(".marker").forEach((el, i) => markers.set(el as unknown as Node, chats[i]));
+  document.querySelectorAll(".marker").forEach((el, i) => {
+    markers.set(el as unknown as Node, chats[i]);
+  });
   const reports: string[] = [];
   t.after(() => {
     cancelJump();
@@ -42,7 +44,12 @@ function page(t: test.TestContext, body: string, chats = [chat]) {
     document,
     clicks,
     reports,
-    jump: (to: Jump | undefined = target) => startJump(chat, () => to, (text) => reports.push(text)),
+    jump: (to: Jump | undefined = target) =>
+      startJump(
+        chat,
+        () => to,
+        (text) => reports.push(text),
+      ),
     wait: (ms: number) => t.mock.timers.tick(ms),
   };
 }
@@ -94,7 +101,11 @@ test("a long chat opens the range that holds the question and picks its row", (t
 test("a newer jump replaces the previous one, and a missing question is reported", (t) => {
   const p = page(t, pane(tick(7)));
   p.jump();
-  startJump(chat, () => undefined, (text) => p.reports.push(text));
+  startJump(
+    chat,
+    () => undefined,
+    (text) => p.reports.push(text),
+  );
   p.wait(3000);
   assert.deepEqual(p.clicks, []);
   assert.deepEqual(p.reports, ["Could not locate the starting question. Check the chat history and the link."]);

@@ -1,9 +1,9 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
+import type { AgentRef } from "@getpaseo/plugin/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { act } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { AgentRef } from "@getpaseo/plugin/client";
 import type { Destination } from "./details";
 import { Document } from "./document";
 import { host, workspace } from "./testing/paseo";
@@ -48,7 +48,9 @@ async function render(t: test.TestContext, { showDetails = () => {}, detail }: O
       (el) => !el.closest('[style*="display: none"]'),
     );
   const named = (selector: string, name: string) => {
-    const matches = shown<HTMLElement>(selector).filter((el) => (el.ariaLabel ?? el.getAttribute("aria-label")) === name);
+    const matches = shown<HTMLElement>(selector).filter(
+      (el) => (el.ariaLabel ?? el.getAttribute("aria-label")) === name,
+    );
     assert.equal(matches.length, 1, `${matches.length} visible elements are named "${name}"`);
     return matches[0];
   };
@@ -56,7 +58,10 @@ async function render(t: test.TestContext, { showDetails = () => {}, detail }: O
     opened,
     settle,
     frame: () => window.document.querySelector("iframe"),
-    text: () => shown("span").map((el) => el.textContent).join("\n"),
+    text: () =>
+      shown("span")
+        .map((el) => el.textContent)
+        .join("\n"),
     async press(name: string) {
       await act(async () => named("button", name).click());
       await settle();

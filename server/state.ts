@@ -1,13 +1,12 @@
-import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { mkdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import {
-  joinTargets,
-  splitTargets,
   type Draft,
   type EditConflict,
   type Edited,
+  joinTargets,
   type Name,
   type Op,
   type Poll,
@@ -17,8 +16,9 @@ import {
   type Run,
   type Signal,
   type Stamp,
+  splitTargets,
 } from "../shared/protocol.ts";
-import { compare, part, ranges, replaceParts, regions } from "./document.ts";
+import { compare, part, ranges, regions, replaceParts } from "./document.ts";
 
 type Revision = Stamp & { html: string };
 const columns = "version,parent,base,at,author,reason,target";
@@ -180,7 +180,10 @@ export class Store {
               : "Latest edit: " + latest.author + " / " + latest.reason;
             return conflict(
               changed
-                .map((r) => "#" + r.target + (index.has(r.target) ? " content or attributes changed" : " removed or renamed"))
+                .map(
+                  (r) =>
+                    "#" + r.target + (index.has(r.target) ? " content or attributes changed" : " removed or renamed"),
+                )
                 .join(", ") +
                 ". " +
                 context,
@@ -194,7 +197,9 @@ export class Store {
           }
         }
       } else if (latest.version !== base.version) {
-        return conflict("The base revision for this full-page edit is stale. Last edited by " + latest.author + " / " + latest.reason);
+        return conflict(
+          "The base revision for this full-page edit is stale. Last edited by " + latest.author + " / " + latest.reason,
+        );
       }
       if (!next.trim()) throw Error("Cannot save empty HTML.");
       regions(next);

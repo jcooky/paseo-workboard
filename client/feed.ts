@@ -1,7 +1,7 @@
 import type { usePaseo } from "@getpaseo/plugin/client";
 import { actionName, type Feed } from "../shared/activity.ts";
 import { errorText } from "../shared/error.ts";
-import { readJournal, turns, type Journal } from "../shared/journal.ts";
+import { type Journal, readJournal, turns } from "../shared/journal.ts";
 
 type Timeline = Pick<ReturnType<ReturnType<typeof usePaseo>["agents"]["ref"]>["timeline"], "refetch" | "subscribe">;
 type Limit = <T>(work: () => Promise<T>) => Promise<T>;

@@ -1,10 +1,10 @@
+import type { AgentRef } from "@getpaseo/plugin/client";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import type { AgentRef } from "@getpaseo/plugin/client";
 import { matches, previewText, stages, type Turn } from "../shared/journal";
-import { statusLabels, type Question, type Run } from "../shared/protocol";
-import { loadingFeeds, type Feeds } from "./feeds";
-import { AgentName, Button, Field, Label, grow, row, useTheme, when } from "./ui";
+import { type Question, type Run, statusLabels } from "../shared/protocol";
+import { type Feeds, loadingFeeds } from "./feeds";
+import { AgentName, Button, Field, grow, Label, row, useTheme, when } from "./ui";
 
 const pageSize = 40;
 const snippet = (s: string) =>
@@ -15,15 +15,7 @@ const snippet = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-function Runs({
-  items,
-  inspect,
-  open,
-}: {
-  items: Run[];
-  inspect: (id: string) => void;
-  open: (id: string) => void;
-}) {
+function Runs({ items, inspect, open }: { items: Run[]; inspect: (id: string) => void; open: (id: string) => void }) {
   const { colors: c } = useTheme();
   const groups = new Map<string, Run[]>();
   for (const r of items) {
@@ -62,7 +54,9 @@ function Runs({
                   {r.source ? "Open chat" : "View experiment history"} ›
                 </Label>
               </Pressable>
-              {r.source && <Button icon="History" name={"Experiment history for " + r.title} action={() => inspect(r.id)} />}
+              {r.source && (
+                <Button icon="History" name={"Experiment history for " + r.title} action={() => inspect(r.id)} />
+              )}
             </View>
           ))}
         </View>
@@ -79,7 +73,12 @@ type Props = {
   openQuestion?: (agent: AgentRef, source?: Question) => void;
 };
 
-function Turns({ agents, items, query, openQuestion }: Omit<Props, "feeds" | "entries"> & { items: Turn[]; query: string }) {
+function Turns({
+  agents,
+  items,
+  query,
+  openQuestion,
+}: Omit<Props, "feeds" | "entries"> & { items: Turn[]; query: string }) {
   const { colors: c } = useTheme();
   const [limit, setLimit] = useState(pageSize);
   const byKey = new Map(agents.map((a) => [a.key, a]));
@@ -183,8 +182,7 @@ export function Experiments({
   const [showChats, setShowChats] = useState(false);
   const query = text.trim().toLowerCase();
   const found = (runs ?? []).filter(
-    (r) =>
-      (!stage || stage === r.stage) && [r.topic, r.title, r.id, r.note].join(" ").toLowerCase().includes(query),
+    (r) => (!stage || stage === r.stage) && [r.topic, r.title, r.id, r.note].join(" ").toLowerCase().includes(query),
   );
   const chats = entries.filter(
     (turn) => matches(turn, query) && (stage ? turn.stages.includes(stage) : turn.stages.length > 0),

@@ -12,6 +12,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node scripts/build-tests.mjs && node --enable-source-maps --test shared/*.test.ts server/*.test.ts client/*.test.ts dist/test/*.mjs",
+    "lint": "biome check --error-on-warnings",
+    "format": "biome check --write",
     "build": "node scripts/build.mjs"
   },
   "devDependencies": {

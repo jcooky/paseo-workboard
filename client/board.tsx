@@ -1,17 +1,17 @@
-import { useState } from "react";
-import { View } from "react-native";
 import {
-  useWorkspace,
-  useWorkspaceLayout,
   type AgentRef,
   type PluginSidebarViewProps,
   type PluginWorkspacePanelProps,
+  useWorkspace,
+  useWorkspaceLayout,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
+import { useState } from "react";
+import { View } from "react-native";
+import { type DetailParams, leaveDetails, showDetails } from "./details";
+import { Document } from "./document";
 import { Label, ThemeContext } from "./ui";
 import { Workspaces } from "./workspaces";
-import { leaveDetails, showDetails, type DetailParams } from "./details";
-import { Document } from "./document";
 
 type Props = {
   reference: WorkspaceRef;

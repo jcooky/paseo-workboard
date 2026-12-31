@@ -25,8 +25,11 @@ Run these commands from the repository root. The build creates the runtime and g
 npm ci --ignore-scripts
 npm run build
 npm run typecheck
+npm run lint
 npm test
 git diff --check
 ```
+
+`npm run format` applies the formatter and the safe lint fixes. Component tests render the client with [small doubles](client/testing) for React Native and the Paseo host, so also try UI changes in a browser.
 
 For UI changes, check compact and wide views in light and dark themes. Use sample data in screenshots. Keep generated files, personal board exports and local databases out of commits.

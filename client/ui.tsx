@@ -1,7 +1,7 @@
-import { createContext, useContext, type ReactNode } from "react";
-import { Pressable, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
+import { type AgentRef, type PluginSidebarViewProps, useAgent } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useAgent, type AgentRef, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { createContext, type ReactNode, useContext } from "react";
+import { Pressable, Text, TextInput, type TextInputProps, type TextStyle, View, type ViewStyle } from "react-native";
 
 type Theme = PluginSidebarViewProps["theme"];
 export const ThemeContext = createContext<Theme | null>(null);

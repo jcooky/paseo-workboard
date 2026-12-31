@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["**", "!dist", "!**/*.generated.ts", "!package-lock.json", "!skills"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noReactNativeRawText": { "level": "error", "options": { "skip": ["Label"] } },
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": { "@getpaseo/client": "Paseo's plugin compiler rejects it, even as a type. Use @getpaseo/plugin." }
+          }
+        },
+        "useTemplate": "off"
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 // Node cannot run TSX or React Native. Bundle the component tests against the doubles in client/testing.
-import { build } from "esbuild";
+
 import { rmSync } from "node:fs";
+import { build } from "esbuild";
+
 rmSync("dist/test", { recursive: true, force: true });
 await build({
   entryPoints: ["client/document.test.tsx"],

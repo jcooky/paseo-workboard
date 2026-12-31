@@ -1,4 +1,4 @@
-import { rangeIndex, type Jump } from "../shared/outline.ts";
+import { type Jump, rangeIndex } from "../shared/outline.ts";
 
 // Paseo 0.22.3 has no public prompt-jump action. On web, use the visible control in
 // the chat that contains our footer. The dependency on the web markup stays in this file.

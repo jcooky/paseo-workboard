@@ -1,5 +1,5 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import type { Feed } from "../shared/activity.ts";
 import { followFeed, limiter } from "./feed.ts";
 
@@ -13,7 +13,9 @@ function chat(t: test.TestContext) {
   const timeline = {
     async refetch() {
       state.reads++;
-      const entries = [{ seqStart: 1, seqEnd: 1, timestamp: "2026-01-01", item: { type: "user_message", text: state.text } }];
+      const entries = [
+        { seqStart: 1, seqEnd: 1, timestamp: "2026-01-01", item: { type: "user_message", text: state.text } },
+      ];
       return { epoch: "e", entries, hasOlder: false, startCursor: null, endCursor: { epoch: "e", seq: 1 } };
     },
     subscribe(next: typeof listener) {

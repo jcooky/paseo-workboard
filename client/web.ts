@@ -1,8 +1,8 @@
+import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { createElement, useCallback, useRef } from "react";
 import { Platform, View } from "react-native";
-import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import type { Jump } from "../shared/outline";
-import { cancelJump, markers, startJump, type Chat, type Node } from "./jump";
+import { type Chat, cancelJump, markers, type Node, startJump } from "./jump";
 
 export { cancelJump };
 

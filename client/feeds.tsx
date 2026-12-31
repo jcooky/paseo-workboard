@@ -1,5 +1,5 @@
+import { type AgentRef, useAgent, usePaseo } from "@getpaseo/plugin/client";
 import { memo, useCallback, useEffect, useState } from "react";
-import { useAgent, usePaseo, type AgentRef } from "@getpaseo/plugin/client";
 import type { Feed } from "../shared/activity";
 import { followFeed, limiter } from "./feed";
 

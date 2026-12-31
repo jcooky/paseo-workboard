@@ -1,6 +1,6 @@
-import { useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRpc, type WorkspaceRef } from "@getpaseo/plugin/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type { Action, Poll, ResultOf, Signal } from "../shared/protocol";
 import { boardRpc, pollRpc } from "../shared/rpc";
 

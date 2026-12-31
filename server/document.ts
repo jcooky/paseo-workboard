@@ -1,5 +1,5 @@
-import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { createTwoFilesPatch } from "diff";
+import { type DefaultTreeAdapterMap, parse } from "parse5";
 import { LIMIT } from "../shared/protocol.ts";
 
 type Bounds = { start: number; end: number; inner: number; close: number };

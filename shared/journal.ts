@@ -118,9 +118,15 @@ export type Turn = {
 export const stages = { train: "Training", inference: "Inference", test: "Testing", other: "Other" };
 // Keep Korean search terms in the input matchers for existing multilingual chats.
 const patterns: [keyof typeof stages, RegExp][] = [
-  ["train", /\ud559\uc2b5|\ud6c8\ub828|\ud30c\uc778\ud29c\ub2dd|\b(?:train(?:ing|ed)?|pretrain(?:ing)?|fine[- ]?tun(?:ing|e))\b/i],
+  [
+    "train",
+    /\ud559\uc2b5|\ud6c8\ub828|\ud30c\uc778\ud29c\ub2dd|\b(?:train(?:ing|ed)?|pretrain(?:ing)?|fine[- ]?tun(?:ing|e))\b/i,
+  ],
   ["inference", /\ucd94\ub860|\binfer(?:ence|ring)?\b/i],
-  ["test", /\ud14c\uc2a4\ud2b8|\uac80\uc99d|\ud3c9\uac00|\ubca4\uce58\ub9c8\ud06c|\b(?:tests?|testing|eval(?:uation)?|benchmark|validation)\b/i],
+  [
+    "test",
+    /\ud14c\uc2a4\ud2b8|\uac80\uc99d|\ud3c9\uac00|\ubca4\uce58\ub9c8\ud06c|\b(?:tests?|testing|eval(?:uation)?|benchmark|validation)\b/i,
+  ],
   ["other", /\uc2e4\ud5d8|\bexperiments?\b/i],
 ];
 export function turns(agent: string, messages: Message[], epoch?: string) {
@@ -128,7 +134,14 @@ export function turns(agent: string, messages: Message[], epoch?: string) {
   let t: Turn | undefined;
   for (const m of messages) {
     if (m.user || !t) {
-      t = { key: agent + "/" + m.seq, agent, at: m.at, prompt: m.user ? m.text : "Earlier reply", answers: [], stages: [] };
+      t = {
+        key: agent + "/" + m.seq,
+        agent,
+        at: m.at,
+        prompt: m.user ? m.text : "Earlier reply",
+        answers: [],
+        stages: [],
+      };
       if (m.user && epoch) t.question = { epoch, seq: m.seq, ...(m.messageId ? { messageId: m.messageId } : {}) };
       out.push(t);
     }

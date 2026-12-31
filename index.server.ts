@@ -1,13 +1,13 @@
-import { defineAgentTool, type PluginServerContext, type AgentToolContext } from "@getpaseo/plugin/server";
+import { type AgentToolContext, defineAgentTool, type PluginServerContext } from "@getpaseo/plugin/server";
+import { guide } from "./server/guide.generated";
+import { instructions } from "./server/instructions";
+import { project } from "./server/project";
+import { Store } from "./server/state";
+import { managedRoot } from "./server/workspace";
 import { errorText } from "./shared/error";
 import { latestQuestion } from "./shared/journal";
-import { ops, question, parseAction, type Name, type Action, type Result } from "./shared/protocol";
+import { type Action, type Name, ops, parseAction, question, type Result } from "./shared/protocol";
 import { boardRpc, pollRpc } from "./shared/rpc";
-import { managedRoot } from "./server/workspace";
-import { Store } from "./server/state";
-import { project } from "./server/project";
-import { instructions } from "./server/instructions";
-import { guide } from "./server/guide.generated";
 
 const descriptions: Record<Name, string> = {
   progress:

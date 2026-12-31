@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { Pressable, View } from "react-native";
 import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
 import { errorText } from "../shared/error";
 import { useBoard, useCall } from "./api";
 import type { Destination } from "./details";
-import { Editor, type Edit } from "./editor";
+import { type Edit, Editor } from "./editor";
 import { Page } from "./frame";
 import { JournalView, type Tab } from "./journal";
 import { Menu } from "./menu";
 import { ProjectFiles } from "./project";
 import { Regions } from "./regions";
 import { Revisions } from "./revisions";
-import { Button, Hint, Label, Top, grow, row, useTheme } from "./ui";
+import { Button, grow, Hint, Label, row, Top, useTheme } from "./ui";
 
 const starter =
   '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>Customize this page for your task.</p>\n</main>';

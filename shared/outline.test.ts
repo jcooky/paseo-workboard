@@ -1,7 +1,8 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { turns, type Message } from "./journal.ts";
+import test from "node:test";
+import { type Message, turns } from "./journal.ts";
 import { locateQuestion, rangeIndex } from "./outline.ts";
+
 const row = (seq: number, user: boolean): Message => ({ seq, text: "same", at: "now", user, messageId: "m" + seq });
 const items = turns("host/a", [row(1, false), row(3, true), row(4, false), row(7, true)], "e");
 const source = { agentId: "a", seq: 7, epoch: "e", messageId: "m7" };

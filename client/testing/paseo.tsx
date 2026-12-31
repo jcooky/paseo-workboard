@@ -1,10 +1,11 @@
 // A small Paseo host. Chats are supplied by the test, and board requests go to a real store.
-import { useSyncExternalStore, type ReactNode } from "react";
+
 import type { PluginRpcContract } from "@getpaseo/plugin";
 import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
-import type { ZodType, input, output } from "zod";
-import type { Page } from "../../shared/journal";
+import { type ReactNode, useSyncExternalStore } from "react";
+import type { input, output, ZodType } from "zod";
 import { Store } from "../../server/state";
+import type { Page } from "../../shared/journal";
 import type { Action } from "../../shared/protocol";
 
 type Listener = (message: { event: { type: string; item?: object } }) => void;
@@ -47,7 +48,11 @@ export const usePaseo = () => paseo;
 
 const refs = new WeakMap<Chat[], AgentRef[]>();
 export function useAgents() {
-  if (!refs.has(host.chats)) refs.set(host.chats, host.chats.map((chat) => chat.ref));
+  if (!refs.has(host.chats))
+    refs.set(
+      host.chats,
+      host.chats.map((chat) => chat.ref),
+    );
   return refs.get(host.chats)!;
 }
 const snapshots = new Map<string, unknown>();

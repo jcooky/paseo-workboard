@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
 import { useWorkspace, useWorkspaces, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
+import { useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import { Button, Field, grow, Label, row, Top, useTheme } from "./ui";
 
 function WorkspaceRow({

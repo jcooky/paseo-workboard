@@ -1,5 +1,5 @@
-import { isDone, previewText, type Plan, type Turn } from "./journal.ts";
-import { statusLabels, type Run } from "./protocol.ts";
+import { isDone, type Plan, previewText, type Turn } from "./journal.ts";
+import { type Run, statusLabels } from "./protocol.ts";
 
 // The built-in page has no user-provided scripts. Keep its model out of the editable HTML and Git.
 const clean = (s: string, n = 84) => {

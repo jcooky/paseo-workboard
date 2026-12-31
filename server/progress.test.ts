@@ -1,8 +1,9 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
+import { parseAction } from "../shared/protocol.ts";
 import { instructions } from "./instructions.ts";
 import { Store } from "./state.ts";
-import { parseAction } from "../shared/protocol.ts";
+
 test("prompt only asks for available tools, including progress without editing", () => {
   const text = instructions(["workboard_progress"]);
   for (const part of ["workboard_progress", "start", "step", "blocked", "finish"]) assert.ok(text.includes(part));

@@ -1,5 +1,5 @@
-import { z } from "zod";
 import type { PluginWorkspaceLayout } from "@getpaseo/plugin/client";
+import { z } from "zod";
 
 // One tab per workspace. A launch hint can only choose a built-in destination.
 export const detailParams = z.object({

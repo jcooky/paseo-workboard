@@ -13,11 +13,7 @@ const css = (style: unknown): CSSProperties => {
   return { display: (Array.isArray(value) ? Object.assign({}, ...value) : value)?.display };
 };
 export const Platform = { OS: "web" };
-export const View = ({ children, style, accessibilityLabel }: Props) => (
-  <div style={css(style)} aria-label={accessibilityLabel}>
-    {children}
-  </div>
-);
+export const View = ({ children, style }: Props) => <div style={css(style)}>{children}</div>;
 export const ScrollView = View;
 export const Text = ({ children }: Props) => <span>{children}</span>;
 export const Pressable = ({ children, style, accessibilityLabel, disabled, onPress }: Props) => (

@@ -1,12 +1,12 @@
+import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
-import { statusLabels, type Question, type Run } from "../shared/protocol";
 import { questionIndex, stages, type Turn } from "../shared/journal";
+import { type Question, type Run, statusLabels } from "../shared/protocol";
 import type { Call } from "./api";
-import { loadingFeeds, type Feeds } from "./feeds";
-import { AgentName, Button, Field, Label, Top, row, useTheme, when } from "./ui";
+import { type Feeds, loadingFeeds } from "./feeds";
+import { AgentName, Button, Field, Label, row, Top, useTheme, when } from "./ui";
 
 type Props = {
   id: string;
@@ -115,9 +115,7 @@ export function ExperimentView({
               </Label>
               {link.error && <Label style={{ color: c.statusWarning }}>{link.error.message}</Label>}
               {!candidates.length && (
-                <Label muted>
-                  {loadingFeeds(agents, feeds) ? "Loading questions…" : "No matching questions."}
-                </Label>
+                <Label muted>{loadingFeeds(agents, feeds) ? "Loading questions…" : "No matching questions."}</Label>
               )}
               {candidates.slice(0, limit).map((t) => {
                 const a = agents.find((a) => a.key === t.agent)!;
@@ -139,16 +137,16 @@ export function ExperimentView({
                   </Pressable>
                 );
               })}
-              {candidates.length > limit && <Button text="Show earlier questions" action={() => setLimit(limit + 25)} />}
+              {candidates.length > limit && (
+                <Button text="Show earlier questions" action={() => setLimit(limit + 25)} />
+              )}
             </>
           ) : (
             <>
               {agent && (
                 <View style={row}>
                   <AgentName agent={agent} />
-                  {openAgent && (
-                    <Button text="Open chat" icon="ExternalLink" action={() => openAgent(agent, source)} />
-                  )}
+                  {openAgent && <Button text="Open chat" icon="ExternalLink" action={() => openAgent(agent, source)} />}
                 </View>
               )}
               <Label muted small>

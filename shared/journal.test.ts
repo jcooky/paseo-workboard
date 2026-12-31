@@ -1,16 +1,17 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import {
   experimentAgent,
   latestQuestion,
+  matches,
+  type Page,
+  previewText,
   questionIndex,
   readJournal,
-  turns,
   stages,
-  matches,
-  previewText,
-  type Page,
+  turns,
 } from "./journal.ts";
+
 const make = (n: number, text: string, type = "assistant_message") => ({
   seqStart: n,
   seqEnd: n,
@@ -25,8 +26,15 @@ const page = (entries: Page["entries"], hasOlder = false): Page => ({
   endCursor: entries.length ? { epoch: "e", seq: entries.at(-1)!.seqEnd } : null,
 });
 test("all older pages are walked and grouped, including a turn split across pages", async () => {
-  const p1 = page([make(1, "Training experiment", "user_message"), make(2, "old answer"), make(3, "hidden", "reasoning")]);
-  const p2 = page([make(4, "ignore", "tool_call"), make(5, "Inference complete"), make(6, "next", "user_message")], true);
+  const p1 = page([
+    make(1, "Training experiment", "user_message"),
+    make(2, "old answer"),
+    make(3, "hidden", "reasoning"),
+  ]);
+  const p2 = page(
+    [make(4, "ignore", "tool_call"), make(5, "Inference complete"), make(6, "next", "user_message")],
+    true,
+  );
   const p3 = page([make(7, "testing")], true);
   const j = await readJournal(async (o) => (o.direction === "tail" ? p3 : o.cursor?.seq === 7 ? p2 : p1));
   const rows = turns("agent", j.messages);

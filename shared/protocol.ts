@@ -136,7 +136,9 @@ type Reply<T> = { version: number; conflict?: undefined } & T;
 type Conflict<T = unknown> = { version: number; conflict: string; advice: string } & T;
 
 export type BoardPage = Reply<{ html: string; at: string; author: string; ids: string[] }>;
-export type DraftPage = Reply<{ draft: Draft } & ({ html: string; changes?: undefined } | { changes: Region[]; html?: undefined })>;
+export type DraftPage = Reply<
+  { draft: Draft } & ({ html: string; changes?: undefined } | { changes: Region[]; html?: undefined })
+>;
 export type EditConflict = Conflict<{ draft: Draft; diff: string }>;
 export type Edited = Reply<{ summary: string; at?: string; author?: string }> | EditConflict;
 type Recorded = Reply<{ runs: Run[] }> | Conflict<{ runs: Run[] }>;

@@ -1,6 +1,6 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ScrollView } from "react-native";
-import { useMutation, useQuery } from "@tanstack/react-query";
 import { errorText } from "../shared/error";
 import type { Call } from "./api";
 import { Button, Hint, Label, Top } from "./ui";
@@ -65,8 +65,8 @@ export function ProjectFiles({
               <Hint text="history.jsonl includes previous content and author IDs. Only an empty board can import full history." />
             )}
             <Label small muted>
-              Exports exclude chats, experiments, live data and conflict drafts.
-              Scripts in imported HTML run in an isolated frame.
+              Exports exclude chats, experiments, live data and conflict drafts. Scripts in imported HTML run in an
+              isolated frame.
             </Label>
             {choice ? (
               <>

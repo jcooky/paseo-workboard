@@ -1,9 +1,9 @@
+import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import type { Activity } from "../shared/activity";
 import { isDone } from "../shared/journal";
-import { Label, grow, row, useTheme, ThemeContext } from "./ui";
+import { grow, Label, row, ThemeContext, useTheme } from "./ui";
 
 function Status({ item, compact = false, others = 0 }: { item: Activity; compact?: boolean; others?: number }) {
   const { colors: c } = useTheme();
@@ -95,6 +95,7 @@ export function ActivityLine({ items }: { items: Activity[] }) {
                   const done = isDone(task);
                   const active = !done && task.status === "in_progress" && item.active;
                   return (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: tasks have no ID and their text can repeat.
                     <View key={index} style={{ ...row, alignItems: "flex-start", gap: 9 }}>
                       <View style={{ paddingTop: 2 }}>
                         <Icon

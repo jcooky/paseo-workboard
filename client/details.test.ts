@@ -1,7 +1,7 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import type { PluginWorkspaceLayout } from "@getpaseo/plugin/client";
-import { detailParams, showDetails, leaveDetails } from "./details.ts";
+import { detailParams, leaveDetails, showDetails } from "./details.ts";
 
 function fixture({ mobile = false, detail = false, missing = false } = {}) {
   const actions: unknown[] = [];

@@ -1,8 +1,8 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { overview } from "./summary.ts";
-import type { Turn, Plan } from "./journal.ts";
+import test from "node:test";
+import type { Plan, Turn } from "./journal.ts";
 import type { Run } from "./protocol.ts";
+import { overview } from "./summary.ts";
 
 const current: Turn = {
   at: "2026-01-01",
@@ -57,7 +57,16 @@ test("running experiments rank first with at most three rows and no raw notes or
   );
   assert.equal(result.match(/data-workboard-experiment="a"/g)?.length, 4);
   assert.equal(result.match(/still running/g)?.length, 1);
-  const both = overview([], undefined, [{ ...row, status: "running" }, { ...row, status: "running" }], false, false);
+  const both = overview(
+    [],
+    undefined,
+    [
+      { ...row, status: "running" },
+      { ...row, status: "running" },
+    ],
+    false,
+    false,
+  );
   assert.match(both, /<h2>Running<\/h2>/);
   assert.match(both, /<small class="running">Running<\/small>/);
   assert.doesNotMatch(result, /alice|private observation/);

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { PluginTheme } from "@getpaseo/plugin";
 import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { z } from "zod";
-import type { PluginTheme } from "@getpaseo/plugin";
-import { slug, type Signal } from "../shared/protocol";
-import { Label, useTheme } from "./ui";
+import { type Signal, slug } from "../shared/protocol";
 import { reactSource, tailwindSource } from "./runtime.generated";
+import { Label, useTheme } from "./ui";
 
 const script = (s: string) => "<script>" + s.replace(/<\/script/gi, "<\\/script") + "\n</script>";
 // The page is user content. Accept only these two messages from it.
@@ -79,11 +79,12 @@ export function Page({
 }) {
   const { colors } = useTheme();
   const frame = useRef<HtmlFrameHandle>(null);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{ html: string; message: string }>();
   const html = useMemo(() => frameDocument(source, colors, detail), [source, colors, detail]);
   const send = () => frame.current?.postMessage({ kind: "workboard.data", items: data });
   useEffect(send, [data]);
-  useEffect(() => setError(""), [html]);
+  // An error belongs to the page that raised it.
+  const error = failure?.html === html ? failure.message : "";
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
       {!!error && (
@@ -102,7 +103,7 @@ export function Page({
           if (event?.kind === "workboard.ready") send();
           if (event?.kind === "workboard.experiment") onExperiment?.(event.id);
         }}
-        onError={(e) => setError(e.message)}
+        onError={({ message }) => setFailure({ html, message })}
       />
     </View>
   );

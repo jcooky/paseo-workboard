@@ -1,15 +1,15 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, symlinkSync, readFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFile, execFileSync } from "node:child_process";
+import test from "node:test";
 import { promisify } from "node:util";
-import { managedRoot } from "./workspace.ts";
-import { Store } from "./state.ts";
-import { project, projectStatus } from "./project.ts";
+import { type DraftPage, type EditConflict, type Edited, parseAction } from "../shared/protocol.ts";
 import { part } from "./document.ts";
-import { parseAction, type DraftPage, type EditConflict, type Edited } from "../shared/protocol.ts";
+import { project, projectStatus } from "./project.ts";
+import { Store } from "./state.ts";
+import { managedRoot } from "./workspace.ts";
 
 const html = '<main id="page"><section id="a">one</section><section id="b">two</section></main>';
 const start = { op: "write", reason: "init", base: 0, html } as const;

@@ -1,7 +1,7 @@
+import { type AgentRef, useAgents, type WorkspaceRef } from "@getpaseo/plugin/client";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
-import { useAgents, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { activities } from "../shared/activity";
 import { experimentAgent } from "../shared/journal";
 import { locateQuestion } from "../shared/outline";

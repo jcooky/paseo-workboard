@@ -1,19 +1,19 @@
+import { createHash, randomUUID } from "node:crypto";
 import {
-  constants,
   closeSync,
+  constants,
+  lstatSync,
+  mkdirSync,
   openSync,
   readFileSync,
   realpathSync,
-  lstatSync,
   renameSync,
-  mkdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { LIMIT, type Edited, type Op, type ProjectSaved, type ProjectStatus } from "../shared/protocol.ts";
+import { type Edited, LIMIT, type Op, type ProjectSaved, type ProjectStatus } from "../shared/protocol.ts";
 import { regions } from "./document.ts";
 import type { Store } from "./state.ts";
 
@@ -114,8 +114,7 @@ function exportFiles(store: Store, ws: string, root: string, found: Files, op: O
   const { dir, log, token } = found;
   const head = store.head(ws);
   if (!head) throw Error("Create a board first.");
-  if (log !== null && !op.history)
-    throw Error("history.jsonl already exists. Include history or move the file aside.");
+  if (log !== null && !op.history) throw Error("history.jsonl already exists. Include history or move the file aside.");
   const history = op.history ? historyLog(store, ws, head) : undefined;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Exports on this host share the database, so its write lock also serializes them.
@@ -146,7 +145,5 @@ export function project(
       conflict: "The document or project files have changed.",
       advice: "Check both versions with project status before retrying.",
     };
-  return op.action === "import"
-    ? importFiles(store, ws, author, found, op)
-    : exportFiles(store, ws, root, found, op);
+  return op.action === "import" ? importFiles(store, ws, author, found, op) : exportFiles(store, ws, root, found, op);
 }

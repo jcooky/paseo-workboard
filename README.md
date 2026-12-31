@@ -40,13 +40,13 @@ Keep the same daemon account and state directory to reuse your local board histo
 
 The first view shows your saved HTML in a Paseo [HtmlFrame](https://paseo.sh/docs/reference/plugins.md#htmlframe). An empty board opens an automatic summary of recent work, tasks and experiments. Choose **Manage board → Automatic summary** to revisit it without changing the saved document or its revision number.
 
-| Control | What it opens |
-| --- | --- |
-| Status line | Task details and each agent's checklist in a dialog or a bottom sheet on small screens |
-| Details | A larger workspace tab with the full board |
-| Search chats | Questions and answers from visible workspace conversations, newest first |
-| Experiments | Runs grouped by topic, stage filters, status changes and links to starting questions |
-| Manage board | HTML editing, editable regions, revision history and project files |
+| Control      | What it opens                                                                          |
+| ------------ | -------------------------------------------------------------------------------------- |
+| Status line  | Task details and each agent's checklist in a dialog or a bottom sheet on small screens |
+| Details      | A larger workspace tab with the full board                                             |
+| Search chats | Questions and answers from visible workspace conversations, newest first               |
+| Experiments  | Runs grouped by topic, stage filters, status changes and links to starting questions   |
+| Manage board | HTML editing, editable regions, revision history and project files                     |
 
 Search, experiments and revision history reuse the details tab. The back arrow returns to the previous view. On hosts without tab support, Workboard switches views in place.
 
@@ -68,7 +68,7 @@ Both views render the same document. Each has its own scroll position and script
 The status line sits outside the HTML. Workboard follows Paseo activity, commands, approvals, errors and interruptions while open. Supported agents receive instructions to report milestones through `workboard_progress`, following the approach used by [Progress](https://github.com/stevecastaneda/paseo-plugins/blob/b8b2fb40fc928e03e8554effd120e9cab4d1eb06/progress/server/tool.ts#L218-L237).
 
 ```json
-{"phase":"step","text":"Checking live updates in the browser","done":2,"total":3}
+{ "phase": "step", "text": "Checking live updates in the browser", "done": 2, "total": 3 }
 ```
 
 - Use `start`, `step`, `blocked` or `finish`. Keep the text to one line of up to 140 characters. Supply `done` and `total` together only for measured counts. The CLI accepts the same JSON with `paseo-workboard progress`.
@@ -83,7 +83,15 @@ Search reads earlier pages when opened, subscribes to new messages and displays 
 Agents with tool access can record the start and outcome of each run. Check IDs with `workboard_experiments` and pass a record like this to `workboard_experiment`.
 
 ```json
-{"id":"baseline-01","topic":"Baseline","stage":"train","status":"running","title":"First training run","note":"Saved the first checkpoint","base":0}
+{
+  "id": "baseline-01",
+  "topic": "Baseline",
+  "stage": "train",
+  "status": "running",
+  "title": "First training run",
+  "note": "Saved the first checkpoint",
+  "base": 0
+}
 ```
 
 Start with `base: 0` and reuse the run's `runs[0].version` for later updates. If a writer gets there first, reread the latest record and merge your changes. Query `workboard_experiments` with `{"id":"baseline-01"}` for the history of one run. Each page contains up to 50 records. If `more` is true, pass the last `seq` as `before`.
@@ -124,7 +132,12 @@ Read the current revision and IDs with `workboard_read`. For a full replacement,
 Suppose two agents read revision 1. The first updates `research` and creates revision 2. The second can still send this `workboard_patch` for the unchanged `experiment` region.
 
 ```json
-{"base":1,"target":"experiment","reason":"Record trial conditions","html":"<p>Three trials used the same split.</p>"}
+{
+  "base": 1,
+  "target": "experiment",
+  "reason": "Record trial conditions",
+  "html": "<p>Three trials used the same split.</p>"
+}
 ```
 
 Use `workboard_patch_many` to change up to 16 disjoint elements together. This example assumes the page already has elements with IDs `plot`, `plot-css` and `plot-js`.
@@ -134,9 +147,9 @@ Use `workboard_patch_many` to change up to 16 disjoint elements together. This e
   "base": 4,
   "reason": "Update the result and its presentation",
   "changes": [
-    {"target":"plot","html":"<output>Waiting</output>"},
-    {"target":"plot-css","html":"#plot output{color:var(--paseo-accent)}"},
-    {"target":"plot-js","html":"document.querySelector('#plot output').textContent='Ready'"}
+    { "target": "plot", "html": "<output>Waiting</output>" },
+    { "target": "plot-css", "html": "#plot output{color:var(--paseo-accent)}" },
+    { "target": "plot-js", "html": "document.querySelector('#plot output').textContent='Ready'" }
   ]
 }
 ```
@@ -164,9 +177,9 @@ The job, a log watcher or an agent with access to the job must supply actual mea
 
 The daemon stores local history by workspace in `~/.local/state/paseo-workboard/workboard.sqlite`. Workspaces sharing a checkout still have separate histories. **Manage board → Project files** lets you explicitly import or export two text files at the workspace root.
 
-| File | Contents |
-| --- | --- |
-| `.paseo-workboard/board.html` | Current HTML for review and ordinary Git diffs |
+| File                             | Contents                                                                            |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `.paseo-workboard/board.html`    | Current HTML for review and ordinary Git diffs                                      |
 | `.paseo-workboard/history.jsonl` | Optional full HTML history, author IDs, reasons and revision metadata, up to 32 MiB |
 
 Call `workboard_project` with `{"action":"status"}` first. Pass its `token` and revision as `base` with `action: "export"` or `action: "import"`. Check again if the board or files change. Include history when exporting over an existing history file. Each file is written through a temporary file and replaced separately. Full imports check that the last revision matches the HTML.
@@ -190,6 +203,7 @@ Follow [the contribution guidelines](CONTRIBUTING.md) for English text, Conventi
 npm ci --ignore-scripts
 npm run build
 npm run typecheck
+npm run lint
 npm test
 ```
 

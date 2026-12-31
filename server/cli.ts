@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { errorText } from "../shared/error.ts";
 import { ops, parseAction } from "../shared/protocol.ts";
-import { Store } from "./state.ts";
 import { project } from "./project.ts";
+import { Store } from "./state.ts";
 
 function main() {
   const [name, arg, ...extras] = process.argv.slice(2);

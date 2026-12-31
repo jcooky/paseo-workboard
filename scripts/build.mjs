@@ -1,5 +1,6 @@
-import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { build } from "esbuild";
+
 mkdirSync("dist", { recursive: true });
 const ui = await build({
   stdin: {

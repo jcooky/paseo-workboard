@@ -1,8 +1,9 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { activities, actionName, type Feed } from "./activity.ts";
-import type { Progress, Run } from "./protocol.ts";
+import test from "node:test";
+import { actionName, activities, type Feed } from "./activity.ts";
 import { turns } from "./journal.ts";
+import type { Progress, Run } from "./protocol.ts";
+
 const a = { key: "host:a", id: "a" },
   b = { key: "host:b", id: "b" };
 const at = "2026-12-31T00:01:00Z";

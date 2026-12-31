@@ -1,8 +1,8 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
-import { ChatMarker, cancelJump } from "./client/web";
 import { Details, Panel, Sidebar } from "./client/board";
 import { detailParams, panelId } from "./client/details";
+import { ChatMarker, cancelJump } from "./client/web";
 
 export default function contribute(client: PluginClientContext) {
   const cleanups = [

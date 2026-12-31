@@ -1,6 +1,6 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { useMutation } from "@tanstack/react-query";
 import { errorText } from "../shared/error";
 import type { BoardPage, EditConflict, Signal } from "../shared/protocol";
 import type { Call } from "./api";
