@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAgent, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import type { Action, Question, Result, Run } from "../shared/protocol";
+import { statusLabels, type Action, type Question, type Result, type Run } from "../shared/protocol";
+import type { Feed } from "../shared/activity";
 import { questionIndex, stages, type Turn } from "../shared/journal";
 import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
 
@@ -22,13 +23,6 @@ export const when = (at: string) =>
     minute: "2-digit",
     hour12: false,
   });
-export const status = {
-  planned: "Planned",
-  running: "Running",
-  completed: "Completed",
-  failed: "Failed",
-  canceled: "Canceled",
-};
 
 type Props = {
   id: string;
@@ -36,7 +30,7 @@ type Props = {
   error: Error | null;
   reference: WorkspaceRef;
   agents: readonly AgentRef[];
-  feeds: Record<string, { items: Turn[]; loading?: boolean; error?: string }>;
+  feeds: Record<string, Feed>;
   entries: Turn[];
   openAgent?: (ref: AgentRef, source?: Question) => void;
   call: (op: Action) => Promise<Result>;
@@ -56,7 +50,7 @@ function RunHistory({ records }: { records: Run[] }) {
             {r.topic} / {r.title}
           </Label>
           <Label small>
-            {stages[r.stage]} / {status[r.status]} / {when(r.at)}
+            {stages[r.stage]} / {statusLabels[r.status]} / {when(r.at)}
           </Label>
           <Label>{r.note}</Label>
           <Label muted small>

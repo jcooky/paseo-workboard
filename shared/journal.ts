@@ -1,5 +1,6 @@
 import type { Question, Run } from "./protocol.ts";
 export type Task = { text: string; completed: boolean; status?: "pending" | "in_progress" | "completed" };
+export const isDone = (task: Task) => task.completed || task.status === "completed";
 // Keep the automatic journal separate from exported HTML, job channels and hand-written notes.
 export type Cursor = { epoch: string; seq: number };
 function visibleText(text: string) {

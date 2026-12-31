@@ -82,6 +82,9 @@ export const ops = {
 };
 export type Name = keyof typeof ops;
 export type Action = { [K in Name]: { op: K } & z.infer<(typeof ops)[K]> }[Name];
+// A batch edit stores its targets in one column. IDs contain neither spaces nor "#".
+export const joinTargets = (targets: string[]) => targets.join(" #");
+export const splitTargets = (target: string) => (target ? target.split(" #") : []);
 export type Stamp = {
   version: number;
   parent: number;
@@ -109,6 +112,13 @@ export type Run = Omit<z.infer<typeof ops.experiment>, "base"> & {
   version: number;
   author: string;
   at: string;
+};
+export const statusLabels: Record<Run["status"], string> = {
+  planned: "Planned",
+  running: "Running",
+  completed: "Completed",
+  failed: "Failed",
+  canceled: "Canceled",
 };
 export type Progress = z.infer<typeof ops.progress> & { author: string; at: string };
 export type Result = {

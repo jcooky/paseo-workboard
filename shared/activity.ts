@@ -1,5 +1,5 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
-import type { Plan, Turn } from "./journal.ts";
+import { isDone, type Plan, type Turn } from "./journal.ts";
 import type { Progress, Run } from "./protocol.ts";
 
 export type LiveAgent = Pick<PluginAgentSnapshot, "status" | "attentionReason" | "title" | "provider">;
@@ -63,7 +63,7 @@ export function activities(
     const recent = (at: string) => !!turn?.question && Date.parse(at) >= Date.parse(turn.at);
     const note = progress.find((p) => p.author === id && recent(p.at));
     const tasks = feed.plan && recent(feed.plan.at) ? feed.plan.items : [];
-    const left = tasks.filter((t) => !t.completed && t.status !== "completed");
+    const left = tasks.filter((t) => !isDone(t));
     const step = left.find((t) => t.status === "in_progress") ?? left[0];
     const run = runs.find((r) => r.author === id && r.status === "running" && recent(r.at));
     const blocked = note?.phase === "blocked";

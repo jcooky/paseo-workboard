@@ -148,7 +148,7 @@ Workboard locates targets in the saved HTML source. Add missing IDs with a full 
 SQLite checks the base and current revisions and writes the result in a single transaction. A full replacement requires the latest base. Changes to a target's contents or attributes, including removal or renaming, can cause a conflict. A parent edit can overlap a child edit.
 
 1. If a change conflicts, Workboard keeps the whole proposal as a draft. Review the author, reason, diff and suggested ways to split the work.
-2. Read the draft with `workboard_read` and its `draft` number. Read the latest document and merge both contributions. Simply increasing `base` can overwrite another editor's work.
+2. Read the draft with `workboard_read` and its `draft` number. A batch draft returns its regions in `changes`, any other draft returns `html`. Read the latest document and merge both contributions. Simply increasing `base` can overwrite another editor's work.
 3. Use **Revision history** or `workboard_history` for recent revisions and up to 20 conflict drafts. Pass `before` for older revisions. Compare versions with `workboard_diff`. For a truncated diff, read both originals.
 4. Use `workboard_restore` to save an older page as a new revision. Existing history stays intact. Saving identical HTML creates no duplicate revision.
 

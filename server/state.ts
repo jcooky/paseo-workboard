@@ -2,7 +2,18 @@ import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
-import type { Action, Draft, Stamp, Result, Signal, Run, Question, Progress } from "../shared/protocol.ts";
+import {
+  joinTargets,
+  splitTargets,
+  type Action,
+  type Draft,
+  type Stamp,
+  type Result,
+  type Signal,
+  type Run,
+  type Question,
+  type Progress,
+} from "../shared/protocol.ts";
 import { compare, part, ranges, replaceParts, regions } from "./document.ts";
 
 type Revision = Stamp & { html: string };
@@ -86,8 +97,9 @@ export class Store {
         .get(ws, op.draft);
       if (!row) throw Error("Conflict draft not found.");
       const { html, ...draft } = row;
-      const changes = String(draft.target).includes(" #") ? JSON.parse(String(html)) : undefined;
-      return { version: this.head(ws), draft: draft as Draft, html: String(html), changes };
+      const content =
+        splitTargets(String(draft.target)).length > 1 ? { changes: JSON.parse(String(html)) } : { html: String(html) };
+      return { version: this.head(ws), draft: draft as Draft, ...content };
     }
     const { version, html, at, author } = this.read(ws, op.version);
     return {
@@ -107,7 +119,7 @@ export class Store {
       const base = this.read(ws, op.base);
       const changes =
         op.op === "patch_many" ? op.changes : op.op === "patch" ? [{ target: op.target, html: op.html }] : [];
-      const target = changes.map((c) => c.target).join(" #");
+      const target = joinTargets(changes.map((c) => c.target));
       const wanted =
         op.op === "restore"
           ? this.read(ws, op.version).html
@@ -152,13 +164,7 @@ export class Store {
               )
               .all(ws, op.base);
             const authors = recent
-              .filter(
-                (r) =>
-                  !r.target ||
-                  String(r.target)
-                    .split(" #")
-                    .some((id) => ids.includes(id)),
-              )
+              .filter((r) => !r.target || splitTargets(String(r.target)).some((id) => ids.includes(id)))
               .slice(0, 3);
             const context = authors.length
               ? "Related edits: " + authors.map((r) => r.author + " / " + r.reason).join(", ")

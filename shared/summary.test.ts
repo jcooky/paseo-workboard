@@ -57,6 +57,9 @@ test("running experiments rank first with at most three rows and no raw notes or
   );
   assert.equal(result.match(/data-workboard-experiment="a"/g)?.length, 4);
   assert.equal(result.match(/still running/g)?.length, 1);
+  const both = overview([], undefined, [{ ...row, status: "running" }, { ...row, status: "running" }], false, false);
+  assert.match(both, /<h2>Running<\/h2>/);
+  assert.match(both, /<small class="running">Running<\/small>/);
   assert.doesNotMatch(result, /alice|private observation/);
   assert.equal(result.match(/class="row"/g)?.length, 3);
 });
@@ -70,4 +73,17 @@ test("the small overview features at most one experiment and leaves older work t
   const detail = overview([current, turn], undefined, rows, false, false);
   assert.equal(detail.match(/data-workboard-experiment/g)?.length, 3);
   assert.match(detail, /Earlier finding/);
+});
+test("earlier replies are listed the same way in every language", () => {
+  const replies = ["\ud655\uc778\ud558\uaca0\uc2b5\ub2c8\ub2e4.", "I will check that next."];
+  const earlier = replies.map((text) => ({ ...current, answers: [{ ...current.answers[0], text }] }));
+  const page = overview([current, ...earlier], undefined, [], false, false);
+  for (const text of replies) assert(page.includes(text));
+});
+test("a task reported as completed by status alone counts as done", () => {
+  const items: Plan["items"] = [
+    { text: "a", completed: false, status: "completed" },
+    { text: "b", completed: false },
+  ];
+  assert.match(overview([], { ...plan, items }, [], false, false), /1 \/ 2 tasks complete/);
 });

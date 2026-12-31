@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import type { Activity } from "../shared/activity";
+import { isDone } from "../shared/journal";
 import { Label, grow, row, useTheme, ThemeContext } from "./ui";
 
 function Status({ item, compact = false, others = 0 }: { item: Activity; compact?: boolean; others?: number }) {
@@ -91,7 +92,7 @@ export function ActivityLine({ items }: { items: Activity[] }) {
                 <Label strong>{item.title}</Label>
                 <Status item={item} />
                 {item.tasks.map((task, index) => {
-                  const done = task.completed || task.status === "completed";
+                  const done = isDone(task);
                   const active = !done && task.status === "in_progress" && item.active;
                   return (
                     <View key={index} style={{ ...row, alignItems: "flex-start", gap: 9 }}>

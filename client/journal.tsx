@@ -2,11 +2,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useAgent, useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import type { Action, Question, Result, Run, Progress } from "../shared/protocol";
+import { statusLabels, type Action, type Question, type Result, type Run, type Progress } from "../shared/protocol";
 import { experimentAgent, matches, previewText, readJournal, stages, turns, type Journal } from "../shared/journal";
 import { locateQuestion } from "../shared/outline";
 import { cancelJump, requestJump } from "./web";
-import { AgentName, when, status, ExperimentView } from "./experiment";
+import { AgentName, when, ExperimentView } from "./experiment";
 import { Button, Field, Label, grow, row, useTheme } from "./ui";
 import { Page } from "./frame";
 import { overview } from "../shared/summary";
@@ -205,7 +205,7 @@ function Runs({ items, inspect, open }: { items: Run[]; inspect: (id: string) =>
                         r.status === "failed" ? c.statusDanger : r.status === "completed" ? c.statusSuccess : c.accent,
                     }}
                   >
-                    {stages[r.stage]} / {status[r.status]}
+                    {stages[r.stage]} / {statusLabels[r.status]}
                   </Label>
                   <Label small muted style={{ ...grow, textAlign: "right" }}>
                     {when(r.at)}
@@ -460,7 +460,7 @@ export function JournalView({
             )}
             {!experiments && !results.length && !pending && (
               <Label muted>
-                {q || experiments ? "No matching chats." : "Your first question will appear here automatically."}
+                {q ? "No matching chats." : "Your first question will appear here automatically."}
               </Label>
             )}
             {showTurns &&

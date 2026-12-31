@@ -137,7 +137,18 @@ function History({
                 </Label>
                 <Source text={detail.data.diff ?? ""} />
                 <Label strong>{"id" in choice ? "Unsaved draft" : "Original HTML"}</Label>
-                <Source text={detail.data.html ?? ""} />
+                {detail.data.changes ? (
+                  detail.data.changes.map((change) => (
+                    <View key={change.target} style={{ gap: 6 }}>
+                      <Label small muted>
+                        #{change.target}
+                      </Label>
+                      <Source text={change.html} />
+                    </View>
+                  ))
+                ) : (
+                  <Source text={detail.data.html ?? ""} />
+                )}
               </>
             )}
           </>

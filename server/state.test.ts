@@ -257,7 +257,9 @@ test("a conflicting common script prevents every change and retains the entire d
   const conflict = store.edit("ws", "Bob", { op: "patch_many", base: 2, reason: "sync", changes });
   assert.match(conflict.conflict!, /#js.*Alice/);
   assert.match(conflict.advice!, /#js-a/);
-  assert.deepEqual(store.readDocument("ws", { op: "read", draft: conflict.draft!.id }).changes, changes);
+  const draft = store.readDocument("ws", { op: "read", draft: conflict.draft!.id });
+  assert.deepEqual(draft.changes, changes);
+  assert.equal(draft.html, undefined);
   assert.equal(store.head("ws"), 3);
   assert.equal(part(store.read("ws").html, "a").content, "one");
   assert.equal(part(store.read("ws").html, "css").content, "");

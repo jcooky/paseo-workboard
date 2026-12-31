@@ -1,5 +1,5 @@
-import { previewText, type Plan, type Turn } from "./journal.ts";
-import type { Run } from "./protocol.ts";
+import { isDone, previewText, type Plan, type Turn } from "./journal.ts";
+import { statusLabels, type Run } from "./protocol.ts";
 
 // The built-in page has no user-provided scripts. Keep its model out of the editable HTML and Git.
 const clean = (s: string, n = 84) => {
@@ -14,7 +14,6 @@ const clean = (s: string, n = 84) => {
   return line.length > n ? line.slice(0, n - 1).trimEnd() + "…" : line;
 };
 const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const state = { running: "In progress", planned: "Planned", failed: "Failed", completed: "Completed", canceled: "Canceled" };
 export function overview(
   turns: Turn[],
   plan: Plan | undefined,
@@ -26,8 +25,8 @@ export function overview(
 ) {
   const turn = turns[0];
   const active = !live && plan && (!turn || Date.parse(plan.at) >= Date.parse(turn.at)) ? plan.items : [];
-  const done = active.filter((x) => x.completed || x.status === "completed").length;
-  const todo = active.filter((x) => !x.completed && x.status !== "completed");
+  const done = active.filter(isDone).length;
+  const todo = active.filter((x) => !isDone(x));
   const step = todo.find((x) => x.status === "in_progress") ?? todo[0];
   const running = runs.find((r) => r.status === "running");
   const latest = turn ? previewText(turn, "") : "";
@@ -52,11 +51,10 @@ export function overview(
     .filter((r) => r !== featured)
     .slice(0, compact ? (featured ? 0 : 1) : 3);
   const items = todo.filter((t) => t !== step).slice(0, compact ? 0 : 2);
-  // Skip replies that end with the Korean polite future suffix.
   const previous = turns
     .slice(1, compact ? 1 : 8)
     .map((t) => clean(previewText(t, ""), 140).replace(/([.!?])\s.*/, "$1"))
-    .filter((t, i, all) => t.length > 4 && t !== focus && !/\uaca0\uc2b5\ub2c8\ub2e4[.!]?$/.test(t) && all.indexOf(t) === i)
+    .filter((t, i, all) => t.length > 4 && t !== focus && all.indexOf(t) === i)
     .slice(0, 2);
   return `<style>
    body{max-width:46rem;margin:auto;padding:16px;font-size:13px;line-height:1.52;word-break:keep-all}
@@ -85,7 +83,7 @@ export function overview(
     ${items.map((t) => `<div class="row"><span class="bullet">○</span><span>${text(t.text, 54)}</span></div>`).join("")}</section>`
       : ""
   }
-  ${recent.length ? `<section><h2>Experiments</h2>${recent.map((r) => `<button class="row" data-workboard-experiment="${r.id}"><span class="name">${text(r.title, 47)}</span><small class="${r.status in state ? r.status : ""}">${state[r.status]}</small></button>`).join("")}</section>` : ""}
+  ${recent.length ? `<section><h2>Experiments</h2>${recent.map((r) => `<button class="row" data-workboard-experiment="${r.id}"><span class="name">${text(r.title, 47)}</span><small class="${r.status}">${statusLabels[r.status]}</small></button>`).join("")}</section>` : ""}
   ${!active.length && previous.length ? `<section><h2>Earlier work</h2>${previous.map((s) => `<div class="row"><span class="bullet">–</span><span>${text(s, 68)}</span></div>`).join("")}</section>` : ""}
   ${problem ? "<footer>Some records could not be loaded. Check Search or Experiments.</footer>" : waiting ? "<footer>Loading earlier activity…</footer>" : ""}`;
 }
