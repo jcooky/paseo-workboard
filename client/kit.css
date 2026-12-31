@@ -1,0 +1,352 @@
+/*
+ * The board design kit. It applies inside an element with class="wb", so pages without it keep their look.
+ * It sits in a cascade layer, so a page's own CSS always wins. The layer order keeps it above
+ * Tailwind's reset and below its utilities.
+ */
+@layer theme, base, workboard, components, utilities;
+@layer workboard {
+  .wb {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 16px 24px;
+    font-size: 13px;
+    line-height: 1.55;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .wb :where(h1, h2, h3, p, ul, ol, dl, dd, figure, table) {
+    margin: 0;
+  }
+
+  /* Topics. The first section is the current work, and the rest are shorter. */
+  .wb > :is(section, details) {
+    padding: 16px 0;
+  }
+  .wb > :is(section, details) + :is(section, details) {
+    border-top: 1px solid var(--paseo-border);
+  }
+  .wb > details {
+    padding: 11px 0;
+  }
+  .wb :where(section, details, div:not([class]), .wb-detail, .wb-brief) > * + * {
+    margin-top: 10px;
+  }
+  .wb * + :is(h2, h3) {
+    margin-top: 20px;
+  }
+  .wb :is(h2, h3) + * {
+    margin-top: 6px;
+  }
+
+  /* Type */
+  .wb h1 {
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+  .wb h2 {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .wb h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--paseo-muted);
+  }
+  .wb :is(small, figcaption, .wb-note) {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--paseo-muted);
+  }
+  .wb :where(img, svg, canvas, video) {
+    max-width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+  }
+  /* Some fonts also widen hyphens, so keep this out of running text. */
+  .wb :is(table, small) {
+    font-variant-numeric: tabular-nums;
+  }
+  .wb :is(ul, ol) {
+    padding-left: 18px;
+  }
+  .wb li + li {
+    margin-top: 4px;
+  }
+  .wb li::marker {
+    color: var(--paseo-muted);
+  }
+  .wb code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-size: 0.92em;
+    background: color-mix(in srgb, var(--paseo-fg) 8%, transparent);
+  }
+  .wb .wb-good {
+    color: var(--paseo-success);
+  }
+  .wb .wb-bad {
+    color: var(--paseo-danger);
+  }
+
+  /* State: a mark with a word beside it. The marks differ in shape as well as color. */
+  .wb .wb-state {
+    --tone: var(--paseo-muted);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--paseo-muted);
+  }
+  .wb section > .wb-state {
+    display: flex;
+  }
+  .wb .wb-state + * {
+    margin-top: 4px;
+  }
+  .wb .wb-state::before {
+    content: "";
+    flex: none;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid var(--tone);
+    border-radius: 50%;
+    transform: translateY(1px);
+  }
+  .wb .wb-state[data-state="running"] {
+    --tone: var(--paseo-fg);
+    color: var(--paseo-fg);
+  }
+  .wb .wb-state[data-state="running"]::before {
+    background: linear-gradient(90deg, transparent 50%, var(--tone) 50%);
+  }
+  .wb .wb-state[data-state="completed"] {
+    --tone: var(--paseo-success);
+  }
+  .wb .wb-state[data-state="blocked"] {
+    --tone: var(--paseo-warning);
+    color: var(--paseo-warning);
+  }
+  .wb .wb-state[data-state="failed"] {
+    --tone: var(--paseo-danger);
+    color: var(--paseo-danger);
+  }
+  .wb .wb-state:is([data-state="completed"], [data-state="blocked"], [data-state="failed"])::before {
+    background: var(--tone);
+  }
+  .wb .wb-state[data-state="blocked"]::before {
+    border-radius: 2px;
+  }
+  .wb .wb-state[data-state="canceled"]::before {
+    background: linear-gradient(var(--tone), var(--tone)) center / 100% 1.5px no-repeat;
+  }
+
+  /* Up to three numbers that carry the result */
+  .wb .wb-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+  }
+  .wb section > .wb-stats {
+    margin-block: 14px;
+  }
+  .wb .wb-stats dt {
+    font-size: 12px;
+    color: var(--paseo-muted);
+  }
+  .wb .wb-stats dd {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+
+  /* The next action or open decision. It is the only filled block on the page. */
+  .wb .wb-next {
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--paseo-fg) 6%, transparent);
+  }
+  .wb .wb-next > b:first-child {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--paseo-muted);
+  }
+
+  /* A name on the left, and a value or state on the right */
+  .wb .wb-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+    padding: 7px 0;
+    border: 0;
+    font-size: inherit;
+    text-align: left;
+    color: inherit;
+    background: none;
+  }
+  .wb :not(.wb-row, h2, h3) + .wb-row {
+    margin-top: 10px;
+  }
+  .wb .wb-row + .wb-row {
+    border-top: 1px solid var(--paseo-border);
+  }
+  .wb .wb-row > :last-child:not(:first-child) {
+    flex: none;
+    max-width: 50%;
+  }
+  .wb :is(button, [role="button"]).wb-row {
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .wb :is(button, [role="button"]).wb-row:hover > :first-child {
+    text-decoration: underline;
+    text-decoration-color: var(--paseo-muted);
+    text-underline-offset: 3px;
+  }
+
+  /* Progress with a known total: <div class="wb-bar"><div style="width:64%"></div></div> */
+  .wb .wb-bar {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--paseo-border);
+  }
+  .wb .wb-bar > * {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--paseo-accent);
+  }
+
+  /* Tables: the first column is a name, and the others are numbers. */
+  .wb table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: inherit;
+    overflow-wrap: break-word;
+  }
+  .wb :is(th, td) {
+    padding: 7px 0 7px 12px;
+    border-bottom: 1px solid var(--paseo-border);
+    font-weight: 400;
+    text-align: right;
+    vertical-align: baseline;
+  }
+  .wb :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  .wb thead th {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--paseo-muted);
+  }
+  .wb .wb-best,
+  .wb .wb-best > * {
+    font-weight: 600;
+  }
+  .wb tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .wb table.wb-text :is(th, td) {
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  /* A long table, list or log that scrolls inside its own area */
+  .wb .wb-scroll {
+    max-height: 240px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .wb .wb-scroll thead th {
+    position: sticky;
+    top: 0;
+    background: var(--paseo-bg);
+  }
+
+  /* Disclosures */
+  .wb summary {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    list-style: none;
+    cursor: pointer;
+  }
+  .wb summary::-webkit-details-marker {
+    display: none;
+  }
+  .wb summary::before {
+    content: "";
+    box-sizing: border-box;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border: solid var(--paseo-muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  .wb details[open] > summary::before {
+    transform: translateY(-3px) rotate(45deg);
+  }
+  .wb summary > :is(small, .wb-state) {
+    flex: none;
+    margin-left: auto;
+  }
+  .wb > details > summary {
+    font-weight: 600;
+  }
+  .wb details > :not(summary) {
+    margin-left: 14px;
+  }
+  .wb section details {
+    padding: 4px 0;
+  }
+  .wb section details + details {
+    margin-top: 0;
+  }
+
+  .wb :is(button, a, summary, [role="button"]):focus-visible {
+    outline: 2px solid var(--paseo-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* The sidebar leaves out .wb-detail, and the details tab leaves out .wb-brief. */
+  html[data-workboard-view="summary"] .wb .wb-detail,
+  html[data-workboard-view="detail"] .wb .wb-brief {
+    display: none;
+  }
+  :root .wb [hidden] {
+    display: none;
+  }
+
+  html[data-workboard-view="detail"] .wb {
+    padding: 8px 24px 40px;
+    font-size: 14px;
+  }
+  html[data-workboard-view="detail"] .wb :where(img, svg, canvas, video),
+  html[data-workboard-view="detail"] .wb .wb-scroll {
+    max-height: 420px;
+  }
+  html[data-workboard-view="detail"] .wb h1 {
+    font-size: 22px;
+  }
+  html[data-workboard-view="detail"] .wb h2 {
+    font-size: 15px;
+  }
+  html[data-workboard-view="detail"] .wb .wb-stats dd {
+    font-size: 24px;
+  }
+}

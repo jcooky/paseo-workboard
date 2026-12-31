@@ -16,12 +16,15 @@ const ui = await build({
 });
 const read = (path) => readFileSync(path, "utf8");
 const tailwind = read("node_modules/@tailwindcss/browser/dist/index.global.js");
+const kit = await build({ entryPoints: ["client/kit.css"], minify: true, write: false });
 writeFileSync(
   "client/runtime.generated.ts",
   "export const reactSource=" +
     JSON.stringify(ui.outputFiles[0].text) +
     ";\nexport const tailwindSource=" +
     JSON.stringify(tailwind) +
+    ";\nexport const kitSource=" +
+    JSON.stringify(kit.outputFiles[0].text.trim()) +
     ";\n",
 );
 writeFileSync(

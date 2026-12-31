@@ -15,7 +15,7 @@ import { Revisions } from "./revisions";
 import { Button, grow, Hint, Label, row, Top, useTheme } from "./ui";
 
 const starter =
-  '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>Customize this page for your task.</p>\n</main>';
+  '<main id="board" class="wb">\n  <section id="current">\n    <h1>Workboard</h1>\n    <p>Customize this page for your task.</p>\n  </section>\n</main>';
 const tabTitles = { runs: "Experiments", log: "Chat history", summary: "Automatic summary" };
 
 /** A screen that covers the current tab until it is closed. */

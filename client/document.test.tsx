@@ -107,6 +107,12 @@ test("a saved edit becomes the new page", async (t) => {
   assert.equal(host.store.read("ws").html, html.replace("one", "changed"));
   assert(app.frame()?.srcdoc.includes("changed"));
 });
+test("the design kit loads before the page, so the page can override it", async (t) => {
+  save("agent", 0, html);
+  const source = (await render(t)).frame()!.srcdoc;
+  assert(source.includes("@layer workboard{"));
+  assert(source.indexOf("@layer workboard{") < source.indexOf(html));
+});
 test("a conflicting edit is kept as a draft and can continue from the latest page", async (t) => {
   save("agent", 0, html);
   const app = await render(t);

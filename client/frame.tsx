@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { z } from "zod";
 import { type Signal, slug } from "../shared/protocol";
-import { reactSource, tailwindSource } from "./runtime.generated";
+import { kitSource, reactSource, tailwindSource } from "./runtime.generated";
 import { Label, useTheme } from "./ui";
 
 const script = (s: string) => "<script>" + s.replace(/<\/script/gi, "<\\/script") + "\n</script>";
@@ -32,7 +32,10 @@ function frameDocument(source: string, c: PluginTheme["colors"], detail = false)
   const base =
     "<style>:root{" +
     vars +
-    ";color:var(--paseo-fg);background:var(--paseo-bg);font:14px/1.55 system-ui,sans-serif}body{margin:0;overflow-wrap:anywhere}*{box-sizing:border-box}button,input,select{font:inherit}a{color:var(--paseo-accent)}</style>";
+    ";color:var(--paseo-fg);background:var(--paseo-bg);font:14px/1.55 system-ui,sans-serif}body{margin:0;overflow-wrap:anywhere}*{box-sizing:border-box}button,input,select{font:inherit}a{color:var(--paseo-accent)}" +
+    ":root{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--paseo-muted) 50%,transparent) transparent}" +
+    kitSource +
+    "</style>";
   const bridge = script(`(()=>{
  document.documentElement.dataset.workboardView="${detail ? "detail" : "summary"}";
  let data=Object.create(null);
