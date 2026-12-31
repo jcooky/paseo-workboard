@@ -1,66 +1,61 @@
+<!-- A research task that reads the "train" channel. See docs/guide.md for the data it expects. -->
 <style id="board-css">
-body{margin:0;color:var(--paseo-fg);background:var(--paseo-bg);font:13px/1.55 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-main{max-width:42rem;margin:auto;padding:0 16px 16px}
-section{padding:15px 0}
+main{max-width:46rem;margin:auto;padding:0 16px 16px;font-size:13px}
+section{padding:14px 0}
 section+section{border-top:1px solid var(--paseo-border)}
-h1,h2,p,ul{margin:0}h1{font-size:17px;letter-spacing:-.03em}h2{font-size:13px;font-weight:600}
-.line,li,summary{display:flex;align-items:center;gap:8px}.line{justify-content:space-between}
-small,time,.muted,p{color:var(--paseo-muted)}small,time{font-size:12px;font-variant-numeric:tabular-nums}
-p{margin-top:5px}.track{overflow:hidden;background:var(--paseo-border);height:6px;border-radius:4px;margin:9px 0}
-#fill{height:100%;background:var(--paseo-accent);width:0}
-#total{font-size:14px;font-variant-numeric:tabular-nums}
-ul{list-style:none;display:grid;gap:9px;padding:10px 0 0}li{align-items:flex-start}
-.done li:before{content:"";margin:6px 3px 0 2px;border:solid var(--paseo-success,var(--paseo-accent));border-width:0 1.7px 1.7px 0;transform:rotate(45deg);height:8px;width:4px;flex:none}
-summary{cursor:pointer;list-style:none;min-height:30px;font-weight:600}summary::-webkit-details-marker{display:none}
-summary:after{content:"";width:6px;height:6px;transform:rotate(45deg);border:solid var(--paseo-muted);border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
-details[open] summary:after{transform:rotate(225deg);margin-top:4px}
-#examples{padding:9px 0}#examples li{color:var(--paseo-muted)}
-#examples li:before{content:"";background:var(--paseo-border);width:4px;height:4px;border-radius:50%;margin-top:8px;flex:none}
-[hidden]{display:none}
-html[data-workboard-view="summary"] #examples,
-html[data-workboard-view="summary"] #handoff{display:none}
-html[data-workboard-view="detail"] main{max-width:48rem;padding:12px 22px 24px}
+h1,h2,p{margin:0}
+h1{font-size:17px}
+h2{font-size:13px}
+.line{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.muted,small{color:var(--paseo-muted);font-size:12px}
+#brief p{margin-top:5px}
+#curve{display:block;width:100%;height:56px;margin:8px 0 4px;color:var(--paseo-accent)}
+.track{height:5px;border-radius:3px;overflow:hidden;background:var(--paseo-border)}
+#fill{height:100%;width:0;background:var(--paseo-accent)}
+.run{display:flex;align-items:baseline;gap:8px;width:100%;padding:8px 0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.run b{flex:1;font-weight:500}
+.run:hover,.run:focus-visible{background:var(--paseo-surface)}
+ul{margin:6px 0 0;padding-left:18px}
+[hidden],html[data-workboard-view="summary"] #decisions{display:none}
 </style>
-<main>
+<main id="board">
   <section id="brief">
-    <div class="line"><h1>Workboard</h1><small>v0.1.0-r10</small></div>
-    <p>Select the status line to see tasks. Open Details for earlier decisions.</p>
+    <h1>Replicate the baseline</h1>
+    <p class="muted">The first run is within 1% of the published loss. Confirm it on held-out data next.</p>
   </section>
-  <section id="monitor" hidden>
-    <div class="line"><h2 id="state">Automated tests</h2><strong id="total"></strong></div>
-    <div class="track" role="progressbar" aria-label="Test pass rate"><div id="fill"></div></div>
-    <time id="observed"></time>
+  <section id="training" hidden>
+    <div class="line"><h2>Second seed</h2><small id="loss"></small></div>
+    <svg id="curve" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Validation loss by step">
+      <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
+    </svg>
+    <div class="track"><div id="fill"></div></div>
+    <small id="step"></small>
   </section>
-  <section id="handoff">
-    <h2>Recent changes</h2>
-    <ul class="done">
-      <li>Review each agent's tasks in the task dialog.</li>
-      <li>Browse experiments and search chats in Details.</li>
-      <li>Open the starting question from an experiment.</li>
+  <section id="results">
+    <h2>Results</h2>
+    <button type="button" class="run" data-workboard-experiment="baseline-01"><b>First training run</b><small>loss 0.42</small></button>
+    <button type="button" class="run" data-workboard-experiment="heldout-01"><b>Held-out evaluation</b><small>running</small></button>
+  </section>
+  <section id="decisions">
+    <h2>Decisions</h2>
+    <ul>
+      <li>Use split B for every run, as in the paper.</li>
+      <li>Report the mean of three seeds.</li>
     </ul>
   </section>
-  <section id="examples">
-    <details><summary>Earlier decisions <small>3</small></summary>
-      <ul>
-        <li>Keep the package at 0.1.0 until release and increment the development revision.</li>
-        <li>Edit HTML, CSS and JavaScript together and keep conflicting drafts.</li>
-        <li>Keep history in SQLite and export selected documents to Git.</li>
-      </ul>
-    </details>
-  </section>
 </main>
-<script id="monitor-js">
-window.workboard?.watch(({checks})=>{
- const el=id=>document.getElementById(id);
- const {passed,total,state}=checks?.value||{};
- const visible=Number.isInteger(total)&&total>0&&Number.isInteger(passed)&&passed>=0&&passed<=total;
- el("monitor").hidden=!visible;
- if(!visible)return;
- el("total").textContent=passed+" / "+total;
- el("state").textContent=state||"Automated tests";
- const percent=100*passed/total;
- el("fill").style.width=percent+"%";
- el("fill").parentElement.setAttribute("aria-valuenow",String(Math.round(percent)));
- el("observed").textContent="Last checked "+new Date(checks.at).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+<script id="training-js">
+window.workboard.watch(({ train }) => {
+  const el = (id) => document.getElementById(id);
+  const { step, total, loss } = train?.value ?? {};
+  el("training").hidden = !(total > 0 && Array.isArray(loss));
+  if (el("training").hidden) return;
+  const top = Math.max(...loss);
+  const range = top - Math.min(...loss) || 1;
+  const points = loss.map((y, i) => [(100 * i) / Math.max(1, loss.length - 1), 2 + (36 * (top - y)) / range]);
+  el("curve").firstElementChild.setAttribute("points", points.join(" "));
+  el("loss").textContent = "loss " + loss.at(-1);
+  el("fill").style.width = (100 * step) / total + "%";
+  el("step").textContent = `Step ${step} of ${total}, read at ${new Date(train.at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`;
 });
 </script>
