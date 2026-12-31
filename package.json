@@ -33,7 +33,7 @@
     "@tailwindcss/browser": "4.3.5",
     "diff": "8.0.3",
     "esbuild": "0.25.12",
-    "parse5": "8.0.0",
+    "parse5": "8.1.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "zod": "4.6.7"

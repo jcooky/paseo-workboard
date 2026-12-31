@@ -73,6 +73,12 @@ test("rejected edits roll back, removed targets conflict, and script text is not
   assert(store.edit("ws", "agent", change).conflict);
   assert.equal(part(store.read("ws").html, "x").content, "Ready ✓");
 });
+test("malformed text in a page is saved instead of rejected with a parser error", (t) => {
+  const store = fixture(t);
+  const saved = store.edit("ws", "A", { ...change, html: "\udc00\udc00" });
+  assert.equal(saved.version, 2);
+  assert.equal(part(store.read("ws").html, "b").content, "two");
+});
 test("restore makes a new head, diff and history pagination preserve intervening work", (t) => {
   const store = fixture(t);
   store.edit("ws", "a", change);
