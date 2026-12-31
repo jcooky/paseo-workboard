@@ -1,0 +1,32 @@
+# Contributing to Paseo Workboard
+
+## Language
+
+Use English for repository content, including documentation, comments, UI and accessibility labels, error messages, examples, screenshots, tests and commit messages. Preserve user input and saved workspace data in their original language. Search and filtering should continue to work with multilingual chats.
+
+## Commits
+
+Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). Start the subject with a type, an optional scope in parentheses, a colon and a space, then a concise imperative description.
+
+```text
+feat(board): show the most recent experiment
+fix(history): keep the selected revision when loading earlier changes
+docs: explain how to move an existing installation
+test(journal): cover multilingual search
+```
+
+Use `feat` for features and `fix` for bug fixes. Other common types include `docs`, `test`, `refactor`, `build`, `ci` and `chore`. Mark breaking changes with `!` before the colon or a `BREAKING CHANGE:` footer explaining how to migrate. Keep unrelated changes in separate commits.
+
+## Verification
+
+Run these commands from the repository root. The build creates the runtime and guide modules used by the type checker.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm run typecheck
+npm test
+git diff --check
+```
+
+For UI changes, check compact and wide views in light and dark themes. Use sample data in screenshots. Keep generated files, personal board exports and local databases out of commits.

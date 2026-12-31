@@ -23,28 +23,28 @@ html[data-workboard-view="detail"] main{max-width:48rem;padding:12px 22px 24px}
 </style>
 <main>
   <section id="brief">
-    <div class="line"><h1>Workboard</h1><small>v0.1.0-r8</small></div>
-    <p>진행 줄을 눌러 할 일을 확인하고 자세히 보기에서 이전 결정을 살펴보세요.</p>
+    <div class="line"><h1>Workboard</h1><small>v0.1.0-r9</small></div>
+    <p>Select the status line to see tasks. Open Details for earlier decisions.</p>
   </section>
   <section id="monitor" hidden>
-    <div class="line"><h2 id="state">자동 테스트</h2><strong id="total"></strong></div>
-    <div class="track" role="progressbar" aria-label="테스트 통과율"><div id="fill"></div></div>
+    <div class="line"><h2 id="state">Automated tests</h2><strong id="total"></strong></div>
+    <div class="track" role="progressbar" aria-label="Test pass rate"><div id="fill"></div></div>
     <time id="observed"></time>
   </section>
   <section id="handoff">
-    <h2>이번 변경</h2>
+    <h2>Recent changes</h2>
     <ul class="done">
-      <li>작업 상세 모달과 에이전트별 할 일 표시</li>
-      <li>실험과 대화 검색을 상세 탭으로 분리</li>
-      <li>실험에서 시작 질문으로 이동</li>
+      <li>Review each agent's tasks in the task dialog.</li>
+      <li>Browse experiments and search chats in Details.</li>
+      <li>Open the starting question from an experiment.</li>
     </ul>
   </section>
   <section id="examples">
-    <details><summary>이전 결정 <small>3</small></summary>
+    <details><summary>Earlier decisions <small>3</small></summary>
       <ul>
-        <li>출시 전에는 0.1.0을 유지하고 개발 번호만 올립니다.</li>
-        <li>에이전트가 HTML, CSS, JS를 함께 수정하고 충돌 초안을 보관합니다.</li>
-        <li>작업 이력은 SQLite에 보관하고 선택한 문서만 Git으로 내보냅니다.</li>
+        <li>Keep the package at 0.1.0 until release and increment the development revision.</li>
+        <li>Edit HTML, CSS and JavaScript together and keep conflicting drafts.</li>
+        <li>Keep history in SQLite and export selected documents to Git.</li>
       </ul>
     </details>
   </section>
@@ -57,10 +57,10 @@ window.workboard?.watch(({checks})=>{
  el("monitor").hidden=!visible;
  if(!visible)return;
  el("total").textContent=passed+" / "+total;
- el("state").textContent=state||"자동 테스트";
+ el("state").textContent=state||"Automated tests";
  const percent=100*passed/total;
  el("fill").style.width=percent+"%";
  el("fill").parentElement.setAttribute("aria-valuenow",String(Math.round(percent)));
- el("observed").textContent="최근 확인 "+new Date(checks.at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+ el("observed").textContent="Last checked "+new Date(checks.at).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
 });
 </script>
