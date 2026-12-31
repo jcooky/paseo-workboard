@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useAgent, useWorkspace, useWorkspaces, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import { AgentChat, Icon } from "@getpaseo/plugin/client/ui";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { Button, Field, grow, Label, row, Top, useTheme } from "./ui";
 
 function WorkspaceRow({
@@ -147,33 +147,6 @@ export function Chats({
         <Label muted small>
           표시할 대화가 없습니다.
         </Label>
-      )}
-    </>
-  );
-}
-
-export function Conversation({
-  reference,
-  back,
-  open,
-  pin,
-}: {
-  reference: AgentRef;
-  back: () => void;
-  open?: () => void;
-  pin?: (title: string) => void;
-}) {
-  const title = useAgent(reference, (a) => a.title || a.provider) ?? "이전 대화";
-  return (
-    <>
-      <Top title={title} back={back}>
-        {pin && <Button icon="BookmarkPlus" name="카드로 저장" action={() => pin(title)} />}
-        {open && <Button icon="ArrowUpRight" name="대화 탭 열기" action={open} />}
-      </Top>
-      {typeof AgentChat === "function" ? (
-        <AgentChat agentId={reference.id} hostId={reference.hostId} composer={false} />
-      ) : (
-        <Label muted>대화 탭에서 이력을 확인하세요.</Label>
       )}
     </>
   );

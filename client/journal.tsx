@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
 import type { Action, Result, Run } from "../shared/protocol";
 import {
+  experimentAgent,
   matches,
   previewText,
   readJournal,
@@ -17,7 +18,6 @@ import { AgentName, when, status, ExperimentView } from "./experiment";
 import { Button, Field, Label, grow, row, useTheme } from "./ui";
 import { Page } from "./frame";
 import { overview } from "../shared/summary";
-import { Conversation } from "./history";
 
 type Feed = { items: Turn[]; plan?: Plan; loading?: boolean; error?: string };
 type Api = (op: Action) => Promise<Result>;
@@ -165,7 +165,7 @@ const snippet = (s: string) =>
     .replace(/[*#`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-function Runs({ items, inspect }: { items: Run[]; inspect: (id: string) => void }) {
+function Runs({ items, inspect, open }: { items: Run[]; inspect: (id: string) => void; open: (id: string) => void }) {
   const { colors: c } = useTheme();
   const groups = new Map<string, Run[]>();
   for (const r of items) {
@@ -179,35 +179,33 @@ function Runs({ items, inspect }: { items: Run[]; inspect: (id: string) => void 
         <View key={topic} style={{ gap: 6, paddingVertical: 6 }}>
           <Label strong>{topic}</Label>
           {group.map((r) => (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => inspect(r.id)}
-              key={r.id}
-              style={{ padding: 10, borderRadius: 8, gap: 4, backgroundColor: c.surface1 }}
-            >
-              <View style={row}>
-                <Label
-                  small
-                  strong
-                  style={{
-                    color:
-                      r.status === "failed" ? c.statusDanger : r.status === "completed" ? c.statusSuccess : c.accent,
-                  }}
-                >
-                  {stages[r.stage]} / {status[r.status]}
+            <View key={r.id} style={{ ...row, padding: 10, borderRadius: 8, backgroundColor: c.surface1 }}>
+              <Pressable accessibilityRole="button" onPress={() => open(r.id)} style={{ ...grow, gap: 4 }}>
+                <View style={row}>
+                  <Label
+                    small
+                    strong
+                    style={{
+                      color:
+                        r.status === "failed" ? c.statusDanger : r.status === "completed" ? c.statusSuccess : c.accent,
+                    }}
+                  >
+                    {stages[r.stage]} / {status[r.status]}
+                  </Label>
+                  <Label small muted style={{ ...grow, textAlign: "right" }}>
+                    {when(r.at)}
+                  </Label>
+                </View>
+                <Label strong>{r.title}</Label>
+                <Label muted lines={3}>
+                  {r.note}
                 </Label>
-                <Label small muted style={{ ...grow, textAlign: "right" }}>
-                  {when(r.at)}
+                <Label small muted>
+                  {r.source ? "대화 탭 열기" : "실험 기록 보기"} ›
                 </Label>
-              </View>
-              <Label strong>{r.title}</Label>
-              <Label muted lines={3}>
-                {r.note}
-              </Label>
-              <Label small muted>
-                {r.source ? "시작 질문 보기" : "실험 기록 보기"} ›
-              </Label>
-            </Pressable>
+              </Pressable>
+              {r.source && <Button icon="History" name={r.title + " 실험 기록"} action={() => inspect(r.id)} />}
+            </View>
           ))}
         </View>
       ))}
@@ -245,7 +243,7 @@ export function JournalView({
   call: Api;
   openAgent?: (ref: AgentRef) => void;
   runCursor?: number;
-  board: React.ReactNode;
+  board: (onExperiment?: (id: string) => void) => React.ReactNode;
 }) {
   const { colors: c } = useTheme();
   const agents = useAgents({
@@ -270,16 +268,12 @@ export function JournalView({
   const [query, search] = useState("");
   const [stage, choose] = useState("");
   const [limit, more] = useState(40);
-  const [expanded, expand] = useState("");
   const [mentions, toggleMentions] = useState(false);
-  const [chat, show] = useState<AgentRef>();
   useEffect(() => {
     search("");
     choose("");
     more(40);
-    expand("");
     toggleMentions(false);
-    show(undefined);
   }, [tab]);
   const list = useQuery({
     queryKey: ["workboard-runs", reference.key, runCursor],
@@ -312,8 +306,13 @@ export function JournalView({
   );
   const pending = agents.some((a) => !feeds[a.key] || feeds[a.key].loading);
   const errors = agents.filter((a) => feeds[a.key]?.error);
-  const viewChat = chat && byKey.get(chat.key);
-  const automatic = tab === "summary" || (tab === "board" && !board);
+  function openExperiment(id: string) {
+    const target = experimentAgent(id, list.data ?? [], agents);
+    if (target && openAgent) openAgent(target);
+    else inspect(id);
+  }
+  const custom = tab === "board" ? board(run ? undefined : openExperiment) : null;
+  const automatic = tab === "summary" || (tab === "board" && !custom);
   const currentPlan = entries[0] ? feeds[entries[0].agent]?.plan : undefined;
   const summary = automatic
     ? overview(entries, currentPlan, list.data ?? [], pending || list.isLoading, !!errors.length || !!list.error)
@@ -328,15 +327,9 @@ export function JournalView({
       {/* Keep the list or HtmlFrame mounted so Back preserves its search, scroll and local HTML state. */}
       <View style={{ flex: 1, minHeight: 0, display: run ? "none" : "flex" }}>
         {automatic ? (
-          <Page key="automatic" source={summary} data={[]} onExperiment={run ? undefined : inspect} />
+          <Page key="automatic" source={summary} data={[]} onExperiment={run ? undefined : openExperiment} />
         ) : tab === "board" ? (
-          board
-        ) : viewChat ? (
-          <Conversation
-            reference={viewChat}
-            back={() => show(undefined)}
-            open={openAgent ? () => openAgent(viewChat) : undefined}
-          />
+          custom
         ) : (
           <ScrollView
             key={tab}
@@ -378,7 +371,7 @@ export function JournalView({
                 </View>
                 {list.error && <Label>{list.error.message}</Label>}
                 {runs.length > 0 ? (
-                  <Runs items={runs} inspect={inspect} />
+                  <Runs items={runs} inspect={inspect} open={openExperiment} />
                 ) : (
                   <Label small muted>
                     {list.isPending ? "실험 기록 확인 중…" : "해당하는 실행 기록이 없습니다."}
@@ -410,62 +403,28 @@ export function JournalView({
             {showTurns &&
               results.slice(0, limit).map((t) => {
                 const agent = byKey.get(t.agent)!;
-                const opened = expanded === t.key;
-                const last = t.answers.at(-1);
                 const focus = q ? previewText(t, q) : "";
                 return (
-                  <View key={t.key} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: opened }}
-                      onPress={() => expand(opened ? "" : t.key)}
-                      style={{ gap: 6 }}
-                    >
-                      {(agents.length > 1 || opened) && (
-                        <View style={row}>
-                          <AgentName agent={agent} />
-                        </View>
-                      )}
-                      <View style={{ ...row, alignItems: "flex-start" }}>
-                        <Label strong={opened} style={grow} lines={opened ? undefined : 2}>
-                          {opened ? t.prompt : snippet(t.prompt)}
-                        </Label>
-                        <Label small muted>
-                          {new Date(t.at).toLocaleTimeString("ko-KR", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
-                          })}
-                        </Label>
-                      </View>
-                      {!!q && !opened && focus && (
-                        <Label muted lines={2}>
-                          {snippet(focus)}
-                        </Label>
-                      )}
-                      {opened && (
-                        <Label small muted>
-                          {when(t.at)} / {last ? "응답 " + t.answers.length + "개" : "응답 대기"}
-                        </Label>
-                      )}
-                    </Pressable>
-                    {opened && (
-                      <>
-                        <Button icon="MessagesSquare" text="원본 대화" action={() => show(agent)} />
-                        {t.answers.map((m) => (
-                          <View
-                            key={m.seq}
-                            style={{ borderLeftWidth: 2, borderColor: c.border, paddingLeft: 8, gap: 4 }}
-                          >
-                            <Label small muted>
-                              {when(m.at)}
-                            </Label>
-                            <Label>{m.text}</Label>
-                          </View>
-                        ))}
-                      </>
+                  <Pressable
+                    key={t.key}
+                    accessibilityRole="button"
+                    disabled={!openAgent}
+                    onPress={() => openAgent?.(agent)}
+                    style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}
+                  >
+                    <View style={row}>
+                      <AgentName agent={agent} />
+                      <Label small muted>
+                        {when(t.at)}
+                      </Label>
+                    </View>
+                    <Label lines={2}>{snippet(t.prompt)}</Label>
+                    {!!focus && (
+                      <Label muted lines={2}>
+                        {snippet(focus)}
+                      </Label>
                     )}
-                  </View>
+                  </Pressable>
                 );
               })}
             {showTurns && results.length > limit && (

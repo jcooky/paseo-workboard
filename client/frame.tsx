@@ -32,16 +32,17 @@ export function frameDocument(source: string, c: PluginTheme["colors"]) {
  const listeners=new Set();
  window.workboard={get data(){return data},watch(fn){listeners.add(fn);fn(data);return ()=>listeners.delete(fn)}};
  const row=e=>e.target?.closest?.("[data-workboard-experiment]");
- document.addEventListener("click",e=>{
+ const openExperiment=e=>{
   const el=row(e);
-  if(!el||e.defaultPrevented||el.matches(":disabled,[aria-disabled=true]"))return;
+  if(!e.isTrusted||!el||e.defaultPrevented||el.matches(":disabled,[aria-disabled=true]"))return;
   e.preventDefault();
   window.parent.postMessage({kind:"workboard.experiment",id:el.dataset.workboardExperiment},"*");
- });
+ };
+ document.addEventListener("click",openExperiment);
  document.addEventListener("keydown",e=>{
   const el=row(e);
   if(el===e.target&&el.matches('[role="button"]:not(button)')&&!e.repeat&&!e.defaultPrevented&&(e.key==="Enter"||e.key===" ")){
-   e.preventDefault();el.click();
+   openExperiment(e);
   }
  });
  window.addEventListener("message",e=>{

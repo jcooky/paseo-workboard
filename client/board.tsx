@@ -12,13 +12,13 @@ import {
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { editable, readBoard, type Change } from "../shared/board";
 import { Button, Field, grow, Label, row, SectionBox, ThemeContext, Top, useTheme } from "./ui";
-import { Chats, Conversation, Workspaces } from "./history";
+import { Chats, Workspaces } from "./history";
 import { Document } from "./document";
 import { Plan } from "./tasks";
 import { Cards } from "./cards";
 import { Customize, Editor, type Draft } from "./editors";
 
-type Screen = "home" | "customize" | "choose" | "workspaces" | { chat: AgentRef } | { edit: Draft };
+type Screen = "home" | "customize" | "choose" | "workspaces" | { edit: Draft };
 type Props = {
   reference: WorkspaceRef;
   active?: AgentRef;
@@ -100,24 +100,13 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
         <Customize {...controls} />
       </>
     );
-  if (typeof screen === "object") {
-    if ("edit" in screen)
-      return (
-        <>
-          {alert}
-          <Editor draft={screen.edit} {...controls} />
-        </>
-      );
-    const ref = screen.chat;
+  if (typeof screen === "object")
     return (
-      <Conversation
-        reference={ref}
-        back={back}
-        open={openAgent ? () => openAgent(ref) : undefined}
-        pin={pin ? (title) => pin(ref, title) : undefined}
-      />
+      <>
+        {alert}
+        <Editor draft={screen.edit} {...controls} />
+      </>
     );
-  }
   if (screen === "choose")
     return (
       <>
@@ -136,8 +125,9 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
     );
   function sourceChat(id: string) {
     const chat = agents.find((a) => a.id === id);
-    if (chat) show({ chat });
-    else fail("이 작업공간에서 원본 대화를 찾을 수 없습니다.");
+    if (!chat) fail("이 작업공간에서 원본 대화를 찾을 수 없습니다.");
+    else if (openAgent) openAgent(chat);
+    else fail("이 화면에서는 대화 탭을 열 수 없습니다.");
   }
   return (
     <>
@@ -193,7 +183,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
                     {(agents.length > 3 || !!search) && (
                       <Field placeholder="대화 제목, 제공자 검색" value={search} onChangeText={setSearch} />
                     )}
-                    <Chats agents={matching} active={active} open={(chat) => show({ chat })} pin={pin} />
+                    <Chats agents={matching} active={active} open={(chat) => sourceChat(chat.id)} pin={pin} />
                   </View>
                 ) : section.kind === "plan" ? (
                   agent ? (

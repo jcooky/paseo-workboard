@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { latestQuestion, questionIndex, readJournal, turns, matches, previewText, type Page } from "./journal.ts";
+import {
+  experimentAgent,
+  latestQuestion,
+  questionIndex,
+  readJournal,
+  turns,
+  matches,
+  previewText,
+  type Page,
+} from "./journal.ts";
 const make = (n: number, text: string, type = "assistant_message") => ({
   seqStart: n,
   seqEnd: n,
@@ -132,4 +141,14 @@ test("no guessing across stale pages, retirements, synthetic replies or an unrel
   assert.equal(questionIndex("a", [orphan], source), -1);
   const j = await readJournal(async () => ({ ...p, retirements: [{ seq: 3, retireFromSeq: 1 }] }));
   assert.equal(questionIndex("a", turns("key", j.messages, "e"), source), -1);
+});
+
+test("open the linked visible conversation by ID even before the prompt index loads", () => {
+  const agent = { id: "agent-a", key: "on-this-host" };
+  const other = { id: "agent-b", key: "another-agent" };
+  const run = { id: "experiment", source: { agentId: agent.id, epoch: "original", seq: 90 } };
+  assert.equal(experimentAgent(run.id, [run], [other, agent]), agent);
+  assert.equal(experimentAgent(run.id, [run], [other]), undefined);
+  assert.equal(experimentAgent(other.id, [run], [other, agent]), undefined);
+  assert.equal(experimentAgent("unlinked", [{ id: "unlinked" }], [other, agent]), undefined);
 });

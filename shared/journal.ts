@@ -1,5 +1,5 @@
 import type { Task } from "./board.ts";
-import type { Question } from "./protocol.ts";
+import type { Question, Run } from "./protocol.ts";
 // Keep the automatic journal separate from exported HTML, job channels and hand-written notes.
 export type Cursor = { epoch: string; seq: number };
 function visibleText(text: string) {
@@ -174,4 +174,15 @@ export function questionIndex(agentId: string, items: Turn[], source: Question) 
     ({ question: q }) =>
       q && q.epoch === source.epoch && q.seq === source.seq && (!source.messageId || q.messageId === source.messageId),
   );
+}
+
+// An HTML row may request a run ID only. Resolve it against this workspace's runs and visible refs.
+// Opening the conversation is independent of whether its old question is still loaded.
+export function experimentAgent<T extends { id: string }>(
+  id: string,
+  runs: readonly Pick<Run, "id" | "source">[],
+  visible: readonly T[],
+) {
+  const source = runs.find((r) => r.id === id)?.source;
+  return source ? visible.find((a) => a.id === source.agentId) : undefined;
 }

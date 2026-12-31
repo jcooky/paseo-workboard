@@ -589,9 +589,9 @@ export function Document({
         call={call}
         runCursor={state.data?.runCursor}
         openAgent={openAgent}
-        board={
+        board={(onExperiment) =>
           doc.data?.html ? (
-            <Page key="custom" source={doc.data.html} data={live} onExperiment={run ? undefined : inspect} />
+            <Page key="custom" source={doc.data.html} data={live} onExperiment={onExperiment} />
           ) : state.isPending || head > 0 ? (
             <Label small muted style={{ padding: 16 }}>
               보드를 읽는 중…
