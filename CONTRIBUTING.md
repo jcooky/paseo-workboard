@@ -37,3 +37,7 @@ git diff --check
 `npm run format` applies the formatter and the safe lint fixes. Component tests render the client with [small doubles](client/testing) for React Native and the Paseo host, so also try UI changes in a browser.
 
 For UI changes, check compact and wide views in light and dark themes. Use sample data in screenshots. Keep generated files, personal board exports and local databases out of commits.
+
+## Release
+
+Set the new version in `package.json`, `package-lock.json` and `buildLabel` in `shared/protocol.ts`, then run every check above. Commit it as `chore(release): vX.Y.Z`, tag that commit `vX.Y.Z` and publish a GitHub release with the notes.

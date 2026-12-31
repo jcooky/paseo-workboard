@@ -131,4 +131,4 @@ paseo plugin install github:jcooky/paseo-workboard
 
 Your boards reappear if you keep the same daemon account.
 
-**Used the card view.** Builds before r10 had cards for notes and tasks. They are no longer shown, but they stay in the workspace metadata under `paseo-workboard.item.*`. An agent can read them with Paseo's `inspect_workspace` tool.
+**Used the card view.** Development builds before 0.1.0 had cards for notes and tasks. They are no longer shown, but they stay in the workspace metadata under `paseo-workboard.item.*`. An agent can read them with Paseo's `inspect_workspace` tool.

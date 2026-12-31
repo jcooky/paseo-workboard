@@ -23,7 +23,7 @@ You need Paseo 0.22.3 or later on both the app and the daemon, npm, and a Node.j
 paseo plugin install github:jcooky/paseo-workboard
 ```
 
-Plugins run with the daemon account's permissions, so review the code before installing it. To update later, run `paseo plugin update paseo-workboard`. Workboard is still in development and has no stable release yet.
+Plugins run with the daemon account's permissions, so review the code before installing it. To update later, run `paseo plugin update paseo-workboard`. [Releases](https://github.com/jcooky/paseo-workboard/releases) list what changed in each version.
 
 ## Open Workboard
 
