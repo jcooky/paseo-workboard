@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { View } from "react-native";
+import { z } from "zod";
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { Signal } from "../shared/protocol";
+import { slug, type Signal } from "../shared/protocol";
 import { Label, useTheme } from "./ui";
 import { reactSource, tailwindSource } from "./runtime.generated";
 
 const script = (s: string) => "<script>" + s.replace(/<\/script/gi, "<\\/script") + "\n</script>";
-export function frameDocument(source: string, c: PluginTheme["colors"], detail = false) {
+// The page is user content. Accept only these two messages from it.
+const frameEvent = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("workboard.ready") }),
+  z.object({ kind: z.literal("workboard.experiment"), id: slug }),
+]);
+function frameDocument(source: string, c: PluginTheme["colors"], detail = false) {
   const theme: Record<string, string> = {
     bg: c.surface0,
     fg: c.foreground,
@@ -92,14 +98,9 @@ export function Page({
         scrollEnabled
         onLoad={send}
         onMessage={(message) => {
-          const event = message as { kind?: unknown; id?: unknown } | null;
+          const event = frameEvent.safeParse(message).data;
           if (event?.kind === "workboard.ready") send();
-          if (
-            event?.kind === "workboard.experiment" &&
-            typeof event.id === "string" &&
-            /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(event.id)
-          )
-            onExperiment?.(event.id);
+          if (event?.kind === "workboard.experiment") onExperiment?.(event.id);
         }}
         onError={(e) => setError(e.message)}
       />

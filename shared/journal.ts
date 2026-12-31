@@ -28,7 +28,7 @@ export type Page = {
 export type Message = { messageId?: string; seq: number; at: string; user: boolean; text: string };
 export type Plan = { seq: number; at: string; items: Task[] };
 export type Journal = { end: Cursor | null; messages: Message[]; plan?: Plan };
-export type Fetch = (options: {
+type Fetch = (options: {
   direction: "tail" | "before";
   projection: "projected";
   cursor?: Cursor;

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { parseAction } from "../shared/protocol.ts";
+import { errorText } from "../shared/error.ts";
+import { ops, parseAction } from "../shared/protocol.ts";
 import { Store } from "./state.ts";
 import { project } from "./project.ts";
 
@@ -9,7 +10,7 @@ function main() {
   const agent = process.env.PASEO_AGENT_ID;
   if (!ws || !name || extras.length)
     throw Error(
-      "Usage in a Paseo workspace: workboard <progress|read|write|patch|patch_many|experiment|experiments|link|history|diff|restore|data|publish|project> '[JSON object]' (or - for stdin)",
+      `Usage in a Paseo workspace: workboard <${Object.keys(ops).join("|")}> '[JSON object]' (or - for stdin)`,
     );
   const value = JSON.parse(arg === "-" ? readFileSync(0, "utf8") : (arg ?? "{}"));
   const action = parseAction({ ...value, op: name });
@@ -30,6 +31,6 @@ function main() {
 try {
   main();
 } catch (e) {
-  console.error(e instanceof Error ? e.message : String(e));
+  console.error(errorText(e));
   process.exitCode = 1;
 }

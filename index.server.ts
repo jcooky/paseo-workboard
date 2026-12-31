@@ -1,4 +1,5 @@
 import { defineAgentTool, type PluginServerContext, type AgentToolContext } from "@getpaseo/plugin/server";
+import { errorText } from "./shared/error";
 import { latestQuestion } from "./shared/journal";
 import { ops, question, parseAction, type Name, type Action, type Result } from "./shared/protocol";
 import { boardRpc } from "./shared/rpc";
@@ -97,7 +98,7 @@ export default function contribute(server: PluginServerContext) {
           const result = await run(agent.workspaceId, agent.id, action, paseo);
           return { text: JSON.stringify(result), isError: !!result.conflict };
         } catch (e) {
-          return { isError: true, text: e instanceof Error ? e.message : String(e) };
+          return { isError: true, text: errorText(e) };
         }
       },
     }),

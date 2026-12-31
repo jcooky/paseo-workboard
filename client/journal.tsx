@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAgent, useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { statusLabels, type Action, type Question, type Result, type Run, type Progress } from "../shared/protocol";
 import { experimentAgent, matches, previewText, readJournal, stages, turns, type Journal } from "../shared/journal";
+import { errorText } from "../shared/error";
 import { locateQuestion } from "../shared/outline";
 import { cancelJump, requestJump } from "./web";
 import { AgentName, when, ExperimentView } from "./experiment";
@@ -108,7 +109,7 @@ const Observer = memo(function Observer({
         }
       } catch (e) {
         if (live()) {
-          post({ error: e instanceof Error ? e.message : String(e), loading: false });
+          post({ error: errorText(e), loading: false });
           old = undefined;
           if (!dirty) timer = setTimeout(refresh, 15000);
         }

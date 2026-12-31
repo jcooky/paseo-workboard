@@ -12,7 +12,8 @@ const target = z
   .regex(/^[^\s#]+$/)
   .describe("Unique static element id, without #");
 const html = z.string().max(LIMIT);
-const channel = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/);
+// Names chosen by agents for runs and live data channels.
+export const slug = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/);
 const identifier = z.string().min(1).max(512);
 export const question = z.object({
   agentId: identifier,
@@ -49,7 +50,7 @@ export const ops = {
   }),
   patch_many: z.object({ base, reason, changes: z.array(z.object({ target, html })).min(1).max(16) }),
   experiment: z.object({
-    id: channel.describe("Stable, workspace-wide run ID"),
+    id: slug.describe("Stable, workspace-wide run ID"),
     base: version.describe("Last version for this run ID. Start at 0."),
     topic: z.string().trim().min(1).max(120),
     title: z.string().trim().min(1).max(160),
@@ -58,20 +59,20 @@ export const ops = {
     note: z.string().trim().min(1).max(600),
   }),
   link: z.object({
-    id: channel,
+    id: slug,
     base: version.describe("Current question linkVersion, or 0 if unlinked. Independent of run updates."),
     source: question,
   }),
-  experiments: z.object({ id: channel.optional(), before: version.optional() }),
+  experiments: z.object({ id: slug.optional(), before: version.optional() }),
   history: z.object({ before: version.optional(), limit: z.number().int().min(1).max(50).optional() }),
   diff: z.object({ from: version, to: version.optional() }),
   restore: z.object({ base, reason, version: version.positive() }),
   publish: z.object({
-    channel,
+    channel: slug,
     base: version.describe("Channel version, independent of HTML"),
     json: z.string().max(16384),
   }),
-  data: z.object({ channel: channel.optional(), version: version.optional() }),
+  data: z.object({ channel: slug.optional(), version: version.optional() }),
   project: z.object({
     action: z.enum(["status", "export", "import"]),
     base: version.optional(),

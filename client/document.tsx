@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRpc, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { Icon, copyText } from "@getpaseo/plugin/client/ui";
+import { errorText } from "../shared/error";
 import { boardRpc } from "../shared/rpc";
 import type { Action, Result, Stamp, Signal, Draft } from "../shared/protocol";
 import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
@@ -16,7 +17,6 @@ const stub =
   '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>Customize this page for your task.</p>\n</main>';
 const empty: Signal[] = [];
 type Api = (op: Action) => Promise<Result>;
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const stamp = (value: string) => new Date(value).toLocaleString("en-US");
 function Source({ text }: { text: string }) {
   const { colors: c, fontSize } = useTheme();
