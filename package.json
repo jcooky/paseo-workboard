@@ -5,6 +5,10 @@
   "license": "MIT",
   "type": "module",
   "description": "Versioned HTML workboards for Paseo workspaces.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jcooky/paseo-workboard.git"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test shared/*.test.ts server/*.test.ts client/*.test.ts",

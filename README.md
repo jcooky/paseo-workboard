@@ -1,20 +1,40 @@
 # Paseo Workboard
 
-**개발본 v0.1.0-r7**. 정식 출시 전 패키지 버전은 `0.1.0`으로 유지합니다. 작업공간에서 반영한 개발 변경은 `r1`, `r2`, `r3` 순으로 표기합니다. HTML을 저장할 때마다 올라가는 문서 번호, 실험별 기록 번호와 채널 버전은 각각 독립적입니다.
+**개발본 v0.1.0-r8**. 정식 출시 전 패키지 버전은 `0.1.0`으로 유지합니다. 작업공간에서 반영한 개발 변경은 `r1`, `r2`, `r3` 순으로 표기합니다. HTML을 저장할 때마다 올라가는 문서 번호, 실험별 기록 번호와 채널 버전은 각각 독립적입니다.
 
 하나의 작업공간에서 여러 에이전트와 사람이 HTML 문서를 공동 편집합니다. 목적에 맞는 레이아웃은 에이전트가 결정합니다. 긴 대화 중에 연구 질문이 바뀌면 화면 전체를 교체하거나 기존 화면에서 필요한 부분만 갱신할 수 있습니다.
 
-[예시 HTML](../.paseo-workboard/board.html)과 [에이전트 지침](skills/paseo-workboard/SKILL.md)을 참고하세요. [Progress 1.24.1](https://github.com/stevecastaneda/paseo-plugins/tree/2038f6dfabeac1bb7a42f63c6225ad3ed0ab4045/progress)에서 출발한 플러그인입니다. [기존 카드 화면](legacy.md)은 상단의 더보기 메뉴에서 열 수 있습니다. 기존 카드와 채팅은 HTML로 자동 전송하지 않습니다.
+[예시 HTML](examples/board.html)과 [에이전트 지침](skills/paseo-workboard/SKILL.md)을 참고하세요. [Progress 1.24.1](https://github.com/stevecastaneda/paseo-plugins/tree/2038f6dfabeac1bb7a42f63c6225ad3ed0ab4045/progress)에서 출발한 플러그인입니다. [기존 카드 화면](legacy.md)은 상단의 더보기 메뉴에서 열 수 있습니다. 기존 카드와 채팅은 HTML로 자동 전송하지 않습니다.
 
 ## 설치 및 시작
 
 Paseo 앱과 데몬 0.22.3 이상, npm, node:sqlite를 제공하는 Node.js가 필요합니다. Node 24.18에서 시험했습니다. 플러그인은 샌드박스 없이 실행됩니다. 코드를 검토한 뒤 신뢰하는 호스트에만 설치하세요. 설치 때 잠금 파일로 의존성을 준비하고 프레임에 넣을 라이브러리와 CLI를 빌드합니다.
 
+[GitHub 저장소](https://github.com/jcooky/paseo-workboard) 루트에 `paseo-plugin.json`이 있습니다. 처음 설치할 때는 아래 명령을 실행하세요.
+
 ```sh
-paseo plugin install git:jcooky/paseo-workboard:workboard
-# 이미 설치되어 있으면
-paseo plugin update paseo-workboard
+paseo plugin install github:jcooky/paseo-workboard
+paseo plugin ls paseo-workboard
 ```
+
+이 주소로 설치한 뒤에는 `paseo plugin update paseo-workboard`로 업데이트합니다.
+
+<details>
+<summary>기존 하위 경로 <code>:workboard</code>로 설치했다면</summary>
+
+[기존 포크와 커밋](https://github.com/jcooky/paseo-plugins/tree/e06d0ca66b7a9d3bb03d76e233137c94d95490ec/workboard)은 `jcooky/paseo-plugins`에 보존했습니다. 새 저장소에는 Workboard에 해당하는 변경만 옮겨 과거 커밋의 해시가 달라졌습니다.
+
+Paseo 0.22.3에서 `update`는 기존 설치 경로를 유지합니다. 설치 출처를 바꾸려면 플러그인을 한 번 제거하고 다시 설치하세요. 제거 시 플러그인 설정이 삭제될 수 있으므로 먼저 설정을 확인하고 SQLite 이력도 백업하세요. 같은 데몬 계정과 상태 디렉터리를 사용하면 새 설치가 기존 이력을 읽습니다.
+
+```sh
+paseo plugin remove paseo-workboard
+paseo plugin install github:jcooky/paseo-workboard
+paseo plugin ls paseo-workboard
+```
+
+</details>
+
+## 열기
 
 - Command Center(⌘K 또는 Ctrl+K)에서 **Open Workboard**를 실행하면 오른쪽 Explorer에 열립니다.
 - **Settings → Sidebar → Sidebar view → Workboard**를 고르거나 **Toggle Workboard sidebar**를 실행해 왼쪽 목록을 전환합니다.

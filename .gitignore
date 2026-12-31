@@ -1,3 +1,9 @@
+node_modules/
+.DS_Store
+*.log
+.env
+*.sqlite
+*.sqlite-*
 dist/
 client/runtime.generated.ts
 server/guide.generated.ts

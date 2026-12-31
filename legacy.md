@@ -4,7 +4,7 @@
 
 # Paseo Workboard
 
-Paseo에서 작업공간별로 대화, 리서치 카드, 체크리스트와 메모를 함께 보는 플러그인입니다. [Progress 1.24.1](https://github.com/stevecastaneda/paseo-plugins/tree/2038f6dfabeac1bb7a42f63c6225ad3ed0ab4045/progress)의 진행률 계산과 막대 표시를 가져와 독립 플러그인으로 구성했습니다. 원래 Progress는 이 저장소의 [progress](../progress/)에 그대로 있습니다.
+Paseo에서 작업공간별로 대화, 리서치 카드, 체크리스트와 메모를 함께 보는 플러그인입니다. [Progress 1.24.1](https://github.com/stevecastaneda/paseo-plugins/tree/2038f6dfabeac1bb7a42f63c6225ad3ed0ab4045/progress)의 진행률 계산과 막대 표시를 가져와 독립 플러그인으로 구성했습니다.
 
 <img src="example.png" width="320" alt="예시 대화 두 개, 검토 중인 자료, 할 일과 에이전트 계획을 담은 보드">
 
@@ -12,12 +12,7 @@ Paseo에서 작업공간별로 대화, 리서치 카드, 체크리스트와 메�
 
 ## 설치하고 열기
 
-Paseo 데몬과 앱 0.22.3 이상이 필요합니다. 플러그인은 샌드박스 없이 실행되므로 신뢰할 수 있는 코드를 검토한 뒤 설치하세요. 이 플러그인은 클라이언트 전용입니다.
-
-```sh
-paseo plugin install git:jcooky/paseo-workboard:workboard
-paseo plugin ls paseo-workboard
-```
+[현재 설치 방법](README.md#설치-및-시작)을 따라 설치한 뒤 상단 더보기 메뉴에서 기존 카드 화면을 여세요.
 
 - **오른쪽 Explorer**에서 보려면 작업공간을 열고 Command Center(⌘K 또는 Ctrl+K)에서 **Open Workboard**를 선택하세요. 왼쪽 기본 목록이 유지됩니다.
 - **왼쪽 사이드바**에서 보려면 **Settings → Sidebar → Sidebar view → Workboard**를 선택하세요. **Toggle Workboard sidebar** 명령으로 기본 보기와 전환할 수도 있습니다. 설치만으로 현재 보기가 바뀌지 않습니다.
@@ -68,6 +63,7 @@ Node.js 22.18 이상에서 이 폴더를 기준으로 실행합니다. 설치된
 
 ```sh
 npm ci --ignore-scripts
+npm run build
 npm run typecheck
 npm test
 ```
