@@ -1,48 +1,40 @@
 <!-- A research task that reads the "train" channel. See docs/guide.md for the data it expects. -->
 <style id="board-css">
-main{max-width:46rem;margin:auto;padding:0 16px 16px;font-size:13px}
-section{padding:14px 0}
-section+section{border-top:1px solid var(--paseo-border)}
-h1,h2,p{margin:0}
-h1{font-size:17px}
-h2{font-size:13px}
-.line{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.muted,small{color:var(--paseo-muted);font-size:12px}
-#brief p{margin-top:5px}
-#curve{display:block;width:100%;height:56px;margin:8px 0 4px;color:var(--paseo-accent)}
-.track{height:5px;border-radius:3px;overflow:hidden;background:var(--paseo-border)}
-#fill{height:100%;width:0;background:var(--paseo-accent)}
-.run{display:flex;align-items:baseline;gap:8px;width:100%;padding:8px 0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
-.run b{flex:1;font-weight:500}
-.run:hover,.run:focus-visible{background:var(--paseo-surface)}
-ul{margin:6px 0 0;padding-left:18px}
-[hidden],html[data-workboard-view="summary"] #decisions{display:none}
+#curve{display:block;width:100%;height:56px;color:var(--paseo-accent)}
 </style>
-<main id="board">
-  <section id="brief">
-    <h1>Replicate the baseline</h1>
-    <p class="muted">The first run is within 1% of the published loss. Confirm it on held-out data next.</p>
+<main id="board" class="wb">
+  <section id="current">
+    <p class="wb-state" data-state="running">Running</p>
+    <h1>The first run is within 1% of the published loss</h1>
+    <dl class="wb-stats">
+      <div><dt>Our loss</dt><dd>0.420</dd></div>
+      <div><dt>Published</dt><dd>0.417</dd></div>
+      <div><dt>Seeds</dt><dd>1 of 3</dd></div>
+    </dl>
+    <p class="wb-next"><b>Next</b>Confirm the result on held-out data.</p>
+    <div id="training" hidden>
+      <div class="wb-row"><h2>Second seed</h2><small id="loss"></small></div>
+      <svg id="curve" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Validation loss by step">
+        <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
+      </svg>
+      <div class="wb-bar"><div id="fill" style="width:0"></div></div>
+      <small id="step"></small>
+    </div>
+    <h2>Runs</h2>
+    <button type="button" class="wb-row" data-workboard-experiment="baseline-01"><span>First training run</span><span class="wb-state" data-state="completed">loss 0.42</span></button>
+    <button type="button" class="wb-row" data-workboard-experiment="heldout-01"><span>Held-out evaluation</span><span class="wb-state" data-state="running">Running</span></button>
+    <div id="decisions" class="wb-detail">
+      <h2>Decisions</h2>
+      <ul>
+        <li>Use split B for every run, as in the paper.</li>
+        <li>Report the mean of three seeds.</li>
+      </ul>
+    </div>
   </section>
-  <section id="training" hidden>
-    <div class="line"><h2>Second seed</h2><small id="loss"></small></div>
-    <svg id="curve" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Validation loss by step">
-      <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
-    </svg>
-    <div class="track"><div id="fill"></div></div>
-    <small id="step"></small>
-  </section>
-  <section id="results">
-    <h2>Results</h2>
-    <button type="button" class="run" data-workboard-experiment="baseline-01"><b>First training run</b><small>loss 0.42</small></button>
-    <button type="button" class="run" data-workboard-experiment="heldout-01"><b>Held-out evaluation</b><small>running</small></button>
-  </section>
-  <section id="decisions">
-    <h2>Decisions</h2>
-    <ul>
-      <li>Use split B for every run, as in the paper.</li>
-      <li>Report the mean of three seeds.</li>
-    </ul>
-  </section>
+  <details id="learning-rate">
+    <summary>Learning rate <span class="wb-state" data-state="failed">Failed</span></summary>
+    <p>The higher rate diverged at step 300. We lowered it and added warmup.</p>
+  </details>
 </main>
 <script id="training-js">
 window.workboard.watch(({ train }) => {
