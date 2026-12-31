@@ -32,7 +32,7 @@ type Props = {
   agents: readonly AgentRef[];
   feeds: Record<string, { items: Turn[]; loading?: boolean; error?: string }>;
   entries: Turn[];
-  openAgent?: (ref: AgentRef) => void;
+  openAgent?: (ref: AgentRef, source?: Question) => void;
   call: (op: Action) => Promise<Result>;
   back: () => void;
 };
@@ -164,7 +164,9 @@ export function ExperimentView({
               {agent && (
                 <View style={row}>
                   <AgentName agent={agent} />
-                  {openAgent && <Button text="대화 탭 열기" icon="ExternalLink" action={() => openAgent(agent)} />}
+                  {openAgent && (
+                    <Button text="대화 탭 열기" icon="ExternalLink" action={() => openAgent(agent, source)} />
+                  )}
                 </View>
               )}
               <Label muted small>

@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import type { Action, Result, Run } from "../shared/protocol";
+import type { Action, Question, Result, Run } from "../shared/protocol";
 import {
   experimentAgent,
   matches,
@@ -14,6 +14,8 @@ import {
   type Turn,
   type Plan,
 } from "../shared/journal";
+import { locateQuestion } from "../shared/outline";
+import { cancelJump, requestJump } from "./web";
 import { AgentName, when, status, ExperimentView } from "./experiment";
 import { Button, Field, Label, grow, row, useTheme } from "./ui";
 import { Page } from "./frame";
@@ -251,6 +253,16 @@ export function JournalView({
     orderBy: ["lastActivityAt", "desc"],
   });
   const [feeds, set] = useState<Record<string, Feed>>({});
+  const [notice, notify] = useState("");
+  const currentFeeds = useRef(feeds);
+  useEffect(() => {
+    currentFeeds.current = feeds;
+  }, [feeds]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   useEffect(() => {
     const activeKeys = new Set(agents.map((agent) => agent.key));
     set((old) =>
@@ -306,10 +318,28 @@ export function JournalView({
   );
   const pending = agents.some((a) => !feeds[a.key] || feeds[a.key].loading);
   const errors = agents.filter((a) => feeds[a.key]?.error);
+  function openQuestion(agent: AgentRef, source?: Question) {
+    cancelJump();
+    notify("");
+    openAgent?.(agent);
+    if (!source || !openAgent) return;
+    requestJump(
+      agent,
+      () => {
+        const feed = currentFeeds.current[agent.key];
+        if (feed && !feed.loading) return locateQuestion(agent.id, feed.items, source);
+      },
+      notify,
+    );
+  }
   function openExperiment(id: string) {
     const target = experimentAgent(id, list.data ?? [], agents);
-    if (target && openAgent) openAgent(target);
-    else inspect(id);
+    if (target && openAgent) openQuestion(target, list.data?.find((r) => r.id === id)?.source);
+    else {
+      cancelJump();
+      notify("");
+      inspect(id);
+    }
   }
   const custom = tab === "board" ? board(run ? undefined : openExperiment) : null;
   const automatic = tab === "summary" || (tab === "board" && !custom);
@@ -409,7 +439,7 @@ export function JournalView({
                     key={t.key}
                     accessibilityRole="button"
                     disabled={!openAgent}
-                    onPress={() => openAgent?.(agent)}
+                    onPress={() => openQuestion(agent, t.question && { agentId: agent.id, ...t.question })}
                     style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderColor: c.border }}
                   >
                     <View style={row}>
@@ -443,10 +473,20 @@ export function JournalView({
           agents={agents}
           feeds={feeds}
           entries={entries}
-          openAgent={openAgent}
+          openAgent={openAgent ? openQuestion : undefined}
           call={call}
           back={() => inspect(undefined)}
         />
+      )}
+      {!!notice && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLiveRegion="polite"
+          onPress={() => notify("")}
+          style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: c.surface1 }}
+        >
+          <Label small>{notice}</Label>
+        </Pressable>
       )}
     </>
   );

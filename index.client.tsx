@@ -1,4 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { Platform } from "react-native";
+import { ChatMarker, cancelJump } from "./client/web";
 import { Panel, Sidebar } from "./client/board";
 
 export default function contribute(client: PluginClientContext) {
@@ -34,7 +36,11 @@ export default function contribute(client: PluginClientContext) {
       onSelect: () => client.sidebarView.toggle("board"),
     }),
   ];
+  if (Platform.OS === "web" && client.addChatFooterItem) {
+    cleanups.push(client.addChatFooterItem({ id: "workboard-origin", Component: ChatMarker }));
+  }
   return () => {
+    cancelJump();
     for (const remove of cleanups.reverse()) void remove();
   };
 }

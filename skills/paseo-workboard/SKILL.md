@@ -27,7 +27,7 @@ The first `workboard_experiment` tool save in a visible agent session links the 
 <button data-workboard-experiment="baseline-eval-01">Held-out evaluation</button>
 ```
 
-A `div` can use the same attribute with `role="button" tabindex="0"`. Avoid nested controls. Clicking a linked row opens the original Paseo conversation tab. Use the history icon in the experiment list for run details and the question picker. Only the run ID is needed in the frame. Keep question text and private identifiers out of HTML and Git. Paseo 0.22.3 cannot target a specific question through plugin navigation. Do not promise a scroll jump or build a reader in the sidebar.
+A `div` can use the same attribute with `role="button" tabindex="0"`. Avoid nested controls. Clicking a linked row opens the original Paseo conversation tab. Use the history icon in the experiment list for run details and the question picker. Only the run ID is needed in the frame. Keep question text and private identifiers out of HTML and Git. On web and desktop, Workboard tries to select the exact question via the visible Paseo chat outline. This depends on the app markup, pane width and timeline availability. Native mobile only opens the tab. Do not promise a scroll jump or build a reader in the sidebar.
 
 For CLI-created, older or incorrectly linked runs use the experiment detail's question picker. Never infer a match from a title, timestamp or similar wording. For an exact verified reference, `workboard_link` uses the current `linkVersion` as base (0 if unset), independent of the run version. Re-read on conflict.
 
