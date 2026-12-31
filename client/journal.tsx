@@ -246,6 +246,7 @@ export function JournalView({
   call,
   openAgent,
   runCursor,
+  compact,
   progress = [],
   board,
   tab,
@@ -259,6 +260,7 @@ export function JournalView({
   call: Api;
   openAgent?: (ref: AgentRef) => void;
   runCursor?: number;
+  compact: boolean;
   progress?: Progress[];
   board: (onExperiment?: (id: string) => void) => React.ReactNode;
 }) {
@@ -368,6 +370,7 @@ export function JournalView({
         pending || list.isLoading,
         !!errors.length || !!list.error,
         Boolean(lines[0]?.text),
+        compact,
       )
     : "";
   const showTurns = !experiments || !!q || mentions;
@@ -381,7 +384,13 @@ export function JournalView({
       <View style={{ flex: 1, minHeight: 0, display: run ? "none" : "flex" }}>
         {(tab === "board" || automatic) && <ActivityLine items={lines} />}
         {automatic ? (
-          <Page key="automatic" source={summary} data={[]} onExperiment={run ? undefined : openExperiment} />
+          <Page
+            key="automatic"
+            detail={!compact}
+            source={summary}
+            data={[]}
+            onExperiment={run ? undefined : openExperiment}
+          />
         ) : tab === "board" ? (
           custom
         ) : (

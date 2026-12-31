@@ -7,6 +7,7 @@ import { boardRpc } from "../shared/rpc";
 import type { Action, Result, Stamp, Signal, Draft } from "../shared/protocol";
 import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
 import { JournalView, type Tab } from "./journal";
+import type { Destination } from "./details";
 import { buildLabel } from "../shared/protocol";
 import { Page } from "./frame";
 
@@ -299,12 +300,16 @@ export function Document({
   reference,
   title,
   spaces,
+  detail,
+  showDetails,
   legacy,
   openAgent,
 }: {
   reference: WorkspaceRef;
   title: string;
   spaces?: () => void;
+  detail?: { view: Destination; back: () => void };
+  showDetails: (view: Destination) => void;
   legacy: React.ReactNode;
   openAgent?: (ref: AgentRef) => void;
 }) {
@@ -315,8 +320,40 @@ export function Document({
   const cache = useQueryClient();
   const key = ["workboard-doc", reference.key];
   const [run, inspect] = useState<string>();
-  const [tab, select] = useState<Tab>("board");
-  const [mode, setMode] = useState<Mode>("view");
+  const [inline, setInline] = useState<Destination>();
+  const entry = detail?.view ?? inline;
+  const wide = !!entry;
+  const [tab, select] = useState<Tab>(detail && detail.view !== "history" ? detail.view : "board");
+  const [mode, setMode] = useState<Mode>(detail?.view === "history" ? "history" : "view");
+  function visit(view: Destination) {
+    if (!wide) {
+      try {
+        showDetails(view);
+        if (mode === "menu") setMode("view");
+        return;
+      } catch {
+        // The workspace may not be available to this client's layout. Keep the views usable here.
+        setInline(view);
+      }
+    }
+    setMode(view === "history" ? "history" : "view");
+    select(view === "history" ? "board" : view);
+  }
+  function leave() {
+    if (detail) detail.back();
+    else {
+      setInline(undefined);
+      select("board");
+      setMode("view");
+    }
+  }
+  function up() {
+    if (entry && entry !== "board") leave();
+    else {
+      select("board");
+      setMode("view");
+    }
+  }
   const [draft, setDraft] = useState("");
   const [base, setBase] = useState(0);
   const [target, setTarget] = useState("");
@@ -404,7 +441,7 @@ export function Document({
             icon="History"
             name="수정 이력"
             text={"수정 이력" + (head ? "  #" + head : "")}
-            action={() => setMode("history")}
+            action={() => visit("history")}
           />
           <Button style={itemStyle} icon="GitBranch" text="프로젝트 파일" action={() => setMode("project")} />
           <View style={{ height: 1, backgroundColor: c.border, marginVertical: 6 }} />
@@ -485,7 +522,7 @@ export function Document({
       </>
     );
   if (mode === "history")
-    return <History callKey={reference.key} call={call} head={head} refresh={refresh} back={back} />;
+    return <History callKey={reference.key} call={call} head={head} refresh={refresh} back={wide ? up : back} />;
   if (mode === "project") return <Project callKey={reference.key} call={call} refresh={refresh} back={back} />;
   if (mode === "edit")
     return (
@@ -540,7 +577,13 @@ export function Document({
     );
   return (
     <>
-      {run ? null : tab === "board" ? (
+      {run ? null : tab === "board" && wide ? (
+        <Top title={title} back={leave} backLabel="이전 화면으로 돌아가기">
+          <Button icon="Search" name="대화 검색" action={() => visit("log")} />
+          <Button icon="FlaskConical" name="실험 목록" action={() => visit("runs")} />
+          <Button icon="History" name="수정 이력" action={() => visit("history")} />
+        </Top>
+      ) : tab === "board" ? (
         <View
           style={{
             ...row,
@@ -563,14 +606,16 @@ export function Document({
             </Label>
             {spaces && <Icon name="ChevronsUpDown" color={c.foregroundMuted} size={13} />}
           </Pressable>
-          <Button icon="Search" name="대화 검색" action={() => select("log")} />
-          <Button icon="FlaskConical" name="실험 목록" action={() => select("runs")} />
+          <Button icon="Maximize2" text="자세히" name="보드 자세히 보기" action={() => visit("board")} />
+          <Button icon="Search" name="대화 검색" action={() => visit("log")} />
+          <Button icon="FlaskConical" name="실험 목록" action={() => visit("runs")} />
           <Button icon="Ellipsis" name="보드 관리" action={() => setMode("menu")} />
         </View>
       ) : (
         <Top
           title={tab === "runs" ? "실험 목록" : tab === "log" ? "대화 기록" : "자동 요약"}
-          back={() => select("board")}
+          back={up}
+          backLabel="이전 화면으로 돌아가기"
         />
       )}
       {(state.error || doc.error) && (
@@ -587,6 +632,7 @@ export function Document({
       )}
       <JournalView
         tab={tab}
+        compact={!wide && tab === "board"}
         run={run}
         inspect={inspect}
         reference={reference}
@@ -596,7 +642,7 @@ export function Document({
         openAgent={openAgent}
         board={(onExperiment) =>
           doc.data?.html ? (
-            <Page key="custom" source={doc.data.html} data={live} onExperiment={onExperiment} />
+            <Page key="custom" detail={wide} source={doc.data.html} data={live} onExperiment={onExperiment} />
           ) : state.isPending || head > 0 ? (
             <Label small muted style={{ padding: 16 }}>
               보드를 읽는 중…

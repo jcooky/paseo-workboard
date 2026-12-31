@@ -4,6 +4,7 @@ import {
   useAgents,
   usePaseo,
   useWorkspace,
+  useWorkspaceLayout,
   type AgentRef,
   type PluginSidebarViewProps,
   type PluginWorkspacePanelProps,
@@ -13,6 +14,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { editable, readBoard, type Change } from "../shared/board";
 import { Button, Field, grow, Label, row, SectionBox, ThemeContext, Top, useTheme } from "./ui";
 import { Chats, Workspaces } from "./history";
+import { leaveDetails, showDetails, type DetailParams } from "./details";
 import { Document } from "./document";
 import { Plan } from "./tasks";
 import { Cards } from "./cards";
@@ -24,6 +26,8 @@ type Props = {
   active?: AgentRef;
   openAgent?: (ref: AgentRef) => void;
   switchWorkspace?: (ref: WorkspaceRef) => void;
+  dismiss?: () => void;
+  detail?: { view: DetailParams["view"]; back: () => void };
 };
 function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
   const { colors: c, fontSize } = useTheme();
@@ -212,6 +216,7 @@ function LegacyBoard({ reference, openAgent, active, switchWorkspace }: Props) {
 }
 
 function Board(props: Props) {
+  const layout = useWorkspaceLayout(props.reference.id);
   const [switching, setSwitch] = useState(false);
   const title = useWorkspace(props.reference, (w) => w.title || w.name);
   const select = props.switchWorkspace;
@@ -233,11 +238,16 @@ function Board(props: Props) {
       openAgent={props.openAgent}
       spaces={select ? () => setSwitch(true) : undefined}
       legacy={<LegacyBoard {...props} />}
+      detail={props.detail}
+      showDetails={(view) => {
+        showDetails(layout, view);
+        props.dismiss?.();
+      }}
     />
   );
 }
 
-export function Sidebar({ theme, active, navigation }: PluginSidebarViewProps) {
+export function Sidebar({ theme, active, navigation, dismiss, layout }: PluginSidebarViewProps) {
   return (
     <ThemeContext.Provider value={theme}>
       <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
@@ -246,6 +256,7 @@ export function Sidebar({ theme, active, navigation }: PluginSidebarViewProps) {
             key={active.workspace.key}
             reference={active.workspace}
             active={active.agent ?? undefined}
+            dismiss={layout.compact ? dismiss : undefined}
             switchWorkspace={navigation.openWorkspace}
             openAgent={navigation.openAgent}
           />
@@ -271,6 +282,40 @@ export function Panel({ theme, workspaceId, navigation }: PluginWorkspacePanelPr
           />
         ) : (
           <Label muted>작업공간을 불러오는 중…</Label>
+        )}
+      </View>
+    </ThemeContext.Provider>
+  );
+}
+
+export function Details({
+  theme,
+  workspaceId,
+  navigation,
+  tab,
+  params,
+  revision,
+}: PluginWorkspacePanelProps<DetailParams>) {
+  const reference = useWorkspace(workspaceId, (w) => w.ref);
+  const layout = useWorkspaceLayout(workspaceId);
+  return (
+    <ThemeContext.Provider value={theme}>
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface0 }}>
+        {reference ? (
+          <View style={{ flex: 1, width: "100%", maxWidth: 960, alignSelf: "center" }}>
+            <Board
+              key={reference.key + "/" + revision}
+              reference={reference}
+              detail={{ view: params.view, back: () => leaveDetails(layout, tab.id, params.from) }}
+              openAgent={
+                navigation ? (ref) => navigation.openAgent({ serverId: ref.hostId, agentId: ref.id }) : undefined
+              }
+            />
+          </View>
+        ) : (
+          <Label muted style={{ padding: 16 }}>
+            작업공간을 불러오는 중…
+          </Label>
         )}
       </View>
     </ThemeContext.Provider>

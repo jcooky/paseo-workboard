@@ -7,7 +7,7 @@ import { Label, useTheme } from "./ui";
 import { reactSource, tailwindSource } from "./runtime.generated";
 
 const script = (s: string) => "<script>" + s.replace(/<\/script/gi, "<\\/script") + "\n</script>";
-export function frameDocument(source: string, c: PluginTheme["colors"]) {
+export function frameDocument(source: string, c: PluginTheme["colors"], detail = false) {
   const theme: Record<string, string> = {
     bg: c.surface0,
     fg: c.foreground,
@@ -28,6 +28,7 @@ export function frameDocument(source: string, c: PluginTheme["colors"]) {
     vars +
     ";color:var(--paseo-fg);background:var(--paseo-bg);font:14px/1.55 system-ui,sans-serif}body{margin:0;overflow-wrap:anywhere}*{box-sizing:border-box}button,input,select{font:inherit}a{color:var(--paseo-accent)}</style>";
   const bridge = script(`(()=>{
+ document.documentElement.dataset.workboardView="${detail ? "detail" : "summary"}";
  let data=Object.create(null);
  const listeners=new Set();
  window.workboard={get data(){return data},watch(fn){listeners.add(fn);fn(data);return ()=>listeners.delete(fn)}};
@@ -61,17 +62,19 @@ export function frameDocument(source: string, c: PluginTheme["colors"]) {
 
 export function Page({
   source,
+  detail = false,
   data,
   onExperiment,
 }: {
   source: string;
+  detail?: boolean;
   data: Signal[];
   onExperiment?: (id: string) => void;
 }) {
   const { colors } = useTheme();
   const frame = useRef<HtmlFrameHandle>(null);
   const [error, setError] = useState("");
-  const html = useMemo(() => frameDocument(source, colors), [source, colors]);
+  const html = useMemo(() => frameDocument(source, colors, detail), [source, colors, detail]);
   const send = () => frame.current?.postMessage({ kind: "workboard.data", items: data });
   useEffect(send, [data]);
   useEffect(() => setError(""), [html]);

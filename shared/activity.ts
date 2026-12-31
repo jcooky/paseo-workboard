@@ -20,6 +20,7 @@ export type Activity = {
   label: string;
   text: string;
   counts?: { done: number; total: number };
+  tasks: Plan["items"];
   tone: "normal" | "live" | "warning" | "danger";
   active: boolean;
 };
@@ -92,6 +93,7 @@ export function activities(
       label,
       text,
       counts,
+      tasks,
       active,
       tone: failed
         ? "danger"

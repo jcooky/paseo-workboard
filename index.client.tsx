@@ -1,7 +1,8 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
 import { ChatMarker, cancelJump } from "./client/web";
-import { Panel, Sidebar } from "./client/board";
+import { Details, Panel, Sidebar } from "./client/board";
+import { detailParams, panelId } from "./client/details";
 
 export default function contribute(client: PluginClientContext) {
   const cleanups = [
@@ -17,6 +18,14 @@ export default function contribute(client: PluginClientContext) {
       icon: "PanelsTopLeft",
       locations: ["explorer", "workspace"],
       Component: Panel,
+    }),
+    client.addWorkspacePanel({
+      id: panelId,
+      title: "Workboard 상세",
+      icon: "PanelsTopLeft",
+      locations: ["workspace"],
+      params: detailParams,
+      Component: Details,
     }),
     client.addCommandCenterItem({
       id: "open-board",

@@ -77,3 +77,9 @@ test("multiple visible agents keep separate notes, active work outranks old resu
     ["Testing"],
   );
 });
+
+test("the task modal gets the current checklist and drops it on a new question", () => {
+  assert.deepEqual(one(feed({ plan })).tasks, plan.items);
+  assert.deepEqual(one(feed({ plan, switching: true })).tasks, []);
+  assert.deepEqual(one(feed({ plan: { ...plan, at: "2026-12-30T00:00:00Z" } })).tasks, []);
+});

@@ -52,6 +52,21 @@ For CLI-created, older or incorrectly linked runs use the experiment detail's qu
 
 Your HTML is the first screen in the sidebar. Keep the current outcome, next action and trustworthy progress visible at a glance. Use a short title, a sentence and only the few facts that matter. Prefer one continuous column with thin separators, modest type and theme colors. Show counts with a progress bar only when a real denominator is known. Collapse completed items, older decisions or secondary detail with `<details>`. Avoid repeating the toolbar, search, raw conversation, experiment list or instructions. Do not impose a fixed layout. Revisit the current summary as the task changes. A workspace with no saved HTML has a built-in automatic overview.
 
+Keep the sidebar short. The status line already opens a Paseo modal with per-agent progress and the current checklist. The header opens a large detail tab, search and experiment records. Do not repeat those lists on the first screen.
+
+The same document is loaded in separate frames. Workboard sets `document.documentElement.dataset.workboardView` to `summary` for the sidebar and Explorer or `detail` for the expanded board before your scripts run. Use the attribute to adapt your own layout, including on phones where both frames can be narrow. For example:
+
+```html
+<style id="views">
+html[data-workboard-view="summary"] .evidence {display:none}
+html[data-workboard-view="detail"] .brief-only {display:none}
+</style>
+<section id="result">Current finding</section>
+<section id="evidence" class="evidence">Methods, limitations and earlier runs</section>
+```
+
+Both frames can be open together. Use the shared job channels to sync readings. Local state and scroll belong to each frame. CSS visibility is not privacy. Keep private text out of both.
+
 ## Render
 
 Use responsive HTML, inline CSS and JS. Theme variables are `--paseo-bg`, `--paseo-fg`, `--paseo-surface`, `--paseo-muted`, `--paseo-border`, `--paseo-accent`, `--paseo-accent-fg`. Use them in CSS and Tailwind arbitrary values. Aim for legible controls on a narrow sidebar. The isolated frame has no network, filesystem or host actions. Do not rely on a CDN or browser storage.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const buildLabel = "v0.1.0-r6";
+export const buildLabel = "v0.1.0-r7";
 export const LIMIT = 256 * 1024;
 const version = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const base = version.describe("Version you read. Use 0 only for the first save.");

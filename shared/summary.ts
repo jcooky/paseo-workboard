@@ -22,6 +22,7 @@ export function overview(
   waiting: boolean,
   problem: boolean,
   live = false,
+  compact = false,
 ) {
   const turn = turns[0];
   const active = !live && plan && (!turn || Date.parse(plan.at) >= Date.parse(turn.at)) ? plan.items : [];
@@ -49,10 +50,10 @@ export function overview(
   const percent = active.length ? Math.floor((100 * done) / active.length) : 0;
   const recent = [...runs.filter((r) => r.status === "running"), ...runs.filter((r) => r.status !== "running")]
     .filter((r) => r !== featured)
-    .slice(0, 3);
-  const items = todo.filter((t) => t !== step).slice(0, 2);
+    .slice(0, compact ? (featured ? 0 : 1) : 3);
+  const items = todo.filter((t) => t !== step).slice(0, compact ? 0 : 2);
   const previous = turns
-    .slice(1, 8)
+    .slice(1, compact ? 1 : 8)
     .map((t) => clean(previewText(t, ""), 140).replace(/([.!?])\s.*/, "$1"))
     .filter((t, i, all) => t.length > 4 && t !== focus && !/겠습니다[.!]?$/.test(t) && all.indexOf(t) === i)
     .slice(0, 2);
