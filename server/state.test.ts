@@ -360,7 +360,7 @@ test("first question stays linked when another agent completes the experiment an
   assert(!JSON.stringify(saved.data("ws")).includes("question-only"));
 });
 
-test("linking a legacy run uses a separate optimistic version and leaves HTML and result history intact", (t) => {
+test("linking an unlinked run uses a separate optimistic version and leaves HTML and result history intact", (t) => {
   const db = fixture(t);
   db.run("ws", "a", {
     op: "experiment",

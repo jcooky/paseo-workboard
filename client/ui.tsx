@@ -2,7 +2,6 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
-import type { Section } from "../shared/board";
 
 type Theme = PluginSidebarViewProps["theme"];
 export const ThemeContext = createContext<Theme | null>(null);
@@ -11,14 +10,6 @@ export function useTheme() {
 }
 export const row = { flexDirection: "row", alignItems: "center", gap: 6 } as const;
 export const grow = { flex: 1, minWidth: 0 };
-export const icons = {
-  history: "MessagesSquare",
-  research: "Library",
-  todo: "ListChecks",
-  plan: "Workflow",
-  note: "NotebookPen",
-};
-
 export function Label({
   children,
   muted,
@@ -59,7 +50,6 @@ export function Button({
   action,
   active,
   disabled,
-  danger,
   style,
 }: {
   name?: string;
@@ -68,11 +58,10 @@ export function Button({
   action: () => void;
   active?: boolean;
   disabled?: boolean;
-  danger?: boolean;
   style?: ViewStyle;
 }) {
   const { colors: c } = useTheme();
-  const color = active ? c.accentForeground : danger ? c.statusDanger : c.foreground;
+  const color = active ? c.accentForeground : c.foreground;
   return (
     <Pressable
       accessibilityRole="button"
@@ -129,50 +118,6 @@ export function Field(props: TextInputProps) {
         props.style,
       ]}
     />
-  );
-}
-
-export function SectionBox({
-  section,
-  count,
-  collapsed,
-  fold,
-  add,
-  children,
-}: {
-  section: Section;
-  count?: number;
-  collapsed: boolean;
-  fold: () => void;
-  add?: () => void;
-  children: ReactNode;
-}) {
-  const { colors: c } = useTheme();
-  return (
-    <View style={{ borderTopWidth: 1, borderColor: c.border, paddingVertical: 9, gap: collapsed ? 0 : 6 }}>
-      <View style={row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={section.title}
-          accessibilityState={{ expanded: !collapsed }}
-          style={{ ...row, ...grow, minHeight: 32 }}
-          onPress={fold}
-        >
-          <Icon name={icons[section.kind]} size={16} color={c.foregroundMuted} />
-          <Label strong lines={1} style={{ flexShrink: 1 }}>
-            {section.title}
-          </Label>
-          {count !== undefined && (
-            <Label small muted>
-              {count}
-            </Label>
-          )}
-          <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} color={c.foregroundMuted} size={13} />
-        </Pressable>
-        {add && <Button icon="Plus" name={"Add item to " + section.title} action={add} />}
-      </View>
-      {!collapsed && children}
-    </View>
   );
 }
 

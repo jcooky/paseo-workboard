@@ -11,7 +11,7 @@ import type { Destination } from "./details";
 import { buildLabel } from "../shared/protocol";
 import { Page } from "./frame";
 
-type Mode = "menu" | "view" | "targets" | "legacy" | "edit" | "history" | "project";
+type Mode = "menu" | "view" | "targets" | "edit" | "history" | "project";
 const stub =
   '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>Customize this page for your task.</p>\n</main>';
 const empty: Signal[] = [];
@@ -302,7 +302,6 @@ export function Document({
   spaces,
   detail,
   showDetails,
-  legacy,
   openAgent,
 }: {
   reference: WorkspaceRef;
@@ -310,7 +309,6 @@ export function Document({
   spaces?: () => void;
   detail?: { view: Destination; back: () => void };
   showDetails: (view: Destination) => void;
-  legacy: React.ReactNode;
   openAgent?: (ref: AgentRef) => void;
 }) {
   const { colors: c } = useTheme();
@@ -456,7 +454,6 @@ export function Document({
               }}
             />
           )}
-          <Button style={itemStyle} icon="MessagesSquare" text="Chats and legacy board" action={() => setMode("legacy")} />
           <Label small muted style={{ padding: 10 }}>
             Workboard {buildLabel}
           </Label>
@@ -512,13 +509,6 @@ export function Document({
           ))}
           {!!selected && <Label small>{selected}</Label>}
         </ScrollView>
-      </>
-    );
-  if (mode === "legacy")
-    return (
-      <>
-        <Top title="Chats and legacy board" back={back} />
-        <View style={grow}>{legacy}</View>
       </>
     );
   if (mode === "history")

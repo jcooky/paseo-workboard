@@ -4,7 +4,7 @@ Workboard gives each Paseo workspace a shared HTML page. Keep the current task a
 
 **Development build v0.1.0-r9** uses package version `0.1.0`. Development revisions, HTML revisions, experiment records and live data channels each have independent version numbers.
 
-[Example board](examples/board.html) | [Agent guide](skills/paseo-workboard/SKILL.md) | [Legacy cards](legacy.md) | [Contributing](CONTRIBUTING.md)
+[Example board](examples/board.html) | [Agent guide](skills/paseo-workboard/SKILL.md) | [Contributing](CONTRIBUTING.md)
 
 ## Install
 
@@ -46,7 +46,7 @@ The first view shows your saved HTML in a Paseo [HtmlFrame](https://paseo.sh/doc
 | Details | A larger workspace tab with the full board |
 | Search chats | Questions and answers from visible workspace conversations, newest first |
 | Experiments | Runs grouped by topic, stage filters, status changes and links to starting questions |
-| Manage board | HTML editing, editable regions, revision history, project files and the legacy board |
+| Manage board | HTML editing, editable regions, revision history and project files |
 
 Search, experiments and revision history reuse the details tab. The back arrow returns to the previous view. On hosts without tab support, Workboard switches views in place.
 
