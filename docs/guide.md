@@ -67,6 +67,8 @@ Different regions can still affect each other through shared CSS selectors or sc
 
 Workboard includes a design kit, so pages share the same type, spacing, state marks and tables in every Paseo theme. The current topic comes first with its state, its main finding and the next step. Other topics are single lines that open when you select them. The sidebar and the details tab show the same page, and the sidebar leaves out supporting material.
 
+Select a run or topic to expand it. **Open chat** inside a run takes you to the conversation it came from.
+
 Agents use the kit for new pages. An older page keeps its look until an agent updates it. To change it now, ask an agent to move the board to the design kit. If you want your own layout, tell the agent to keep it. The agent guide lists [the parts and rules](../skills/paseo-workboard/SKILL.md#design).
 
 ## Watch a long job

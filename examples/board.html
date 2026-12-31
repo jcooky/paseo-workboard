@@ -21,8 +21,16 @@
       <small id="step"></small>
     </div>
     <h2>Runs</h2>
-    <button type="button" class="wb-row" data-workboard-experiment="baseline-01"><span>First training run</span><span class="wb-state" data-state="completed">loss 0.42</span></button>
-    <button type="button" class="wb-row" data-workboard-experiment="heldout-01"><span>Held-out evaluation</span><span class="wb-state" data-state="running">Running</span></button>
+    <details id="run-baseline-01">
+      <summary>First training run <span class="wb-state" data-state="completed">loss 0.42</span></summary>
+      <p>Seed 1 on split B, with the paper's settings.</p>
+      <button type="button" class="wb-chat" data-workboard-experiment="baseline-01">Open chat</button>
+    </details>
+    <details id="run-heldout-01">
+      <summary>Held-out evaluation <span class="wb-state" data-state="running">Running</span></summary>
+      <p>Evaluating on split B with three seeds.</p>
+      <button type="button" class="wb-chat" data-workboard-experiment="heldout-01">Open chat</button>
+    </details>
     <div id="decisions" class="wb-detail">
       <h2>Decisions</h2>
       <ul>

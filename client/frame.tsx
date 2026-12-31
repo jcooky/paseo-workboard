@@ -32,10 +32,10 @@ function frameDocument(source: string, c: PluginTheme["colors"], detail = false)
   const base =
     "<style>:root{" +
     vars +
-    ";color:var(--paseo-fg);background:var(--paseo-bg);font:14px/1.55 system-ui,sans-serif}body{margin:0;overflow-wrap:anywhere}*{box-sizing:border-box}button,input,select{font:inherit}a{color:var(--paseo-accent)}" +
+    ";color:var(--paseo-fg);background:var(--paseo-bg);font:14px/1.55 system-ui,sans-serif}body{margin:0;overflow-wrap:anywhere}*{box-sizing:border-box}a{color:var(--paseo-accent)}" +
     ":root{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--paseo-muted) 50%,transparent) transparent}" +
     kitSource +
-    "</style>";
+    "@layer base{button,input,select{font:inherit}}</style>";
   const bridge = script(`(()=>{
  document.documentElement.dataset.workboardView="${detail ? "detail" : "summary"}";
  let data=Object.create(null);

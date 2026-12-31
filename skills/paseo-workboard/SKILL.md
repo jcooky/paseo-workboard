@@ -30,13 +30,17 @@ Stages are train, inference, test and other. Statuses are planned, running, comp
 
 ## Connect experiments to questions
 
-The first `workboard_experiment` tool save in a visible agent session links the latest user question of the current turn when available. Later updates, even by another agent, keep the link. For a run worth featuring in a summary or detail page, use its exact recorded ID. Prefer a button. No custom JavaScript is needed.
+The first `workboard_experiment` tool save in a visible agent session links the latest user question of the current turn when available. Later updates, even by another agent, keep the link. For a run worth featuring on the page, add a separate **Open chat** button with its exact recorded ID and a label in the user's language. No custom JavaScript is needed.
 
 ```html
-<button data-workboard-experiment="baseline-eval-01">Held-out evaluation</button>
+<details id="run-baseline-eval-01">
+  <summary>Held-out evaluation <span class="wb-state" data-state="completed">Completed</span></summary>
+  <p>Accuracy 0.91 on split B.</p>
+  <button type="button" class="wb-chat" data-workboard-experiment="baseline-eval-01">Open chat</button>
+</details>
 ```
 
-A `div` can use the same attribute with `role="button" tabindex="0"`. Avoid nested controls. Clicking a linked row opens the original Paseo conversation tab. Use the history icon in the experiment list for run details and the question picker. Only the run ID is needed in the frame. Keep question text and private identifiers out of HTML and Git. On web and desktop, Workboard tries to select the exact question via the visible Paseo chat outline. This depends on the app markup, pane width and timeline availability. Native mobile only opens the tab. Do not promise a scroll jump or build a reader in the sidebar.
+Keep the button outside `<summary>`, and never put the attribute on a row, a `<details>` or another parent. Otherwise a click meant to expand the row opens the chat. Add the button only if `workboard_experiments` shows a `source` for the run. Without one it opens the run's history instead, so leave it out. Clicking the button opens the original Paseo conversation tab. Use the history icon in the experiment list for run details and the question picker. Only the run ID is needed in the frame. Keep question text and private identifiers out of HTML and Git. On web and desktop, Workboard tries to select the exact question via the visible Paseo chat outline. This depends on the app markup, pane width and timeline availability. Native mobile only opens the tab. Do not promise a scroll jump or build a reader in the sidebar.
 
 For CLI-created, older or incorrectly linked runs use the experiment detail's question picker. Never infer a match from a title, timestamp or similar wording. For an exact verified reference, `workboard_link` uses the current `linkVersion` as base (0 if unset), independent of the run version. Re-read on conflict.
 
@@ -68,7 +72,11 @@ The kit gives every board the same type, spacing, state marks and tables, and it
       <div><dt>Improved tasks</dt><dd>16/18</dd></div>
     </dl>
     <p class="wb-next"><b>Next</b>Repeat the largest model with new seeds.</p>
-    <button class="wb-row" data-workboard-experiment="transfer-01"><span>Transfer on 18 tasks</span><span class="wb-state" data-state="completed">Completed</span></button>
+    <details id="run-transfer-01">
+      <summary>Transfer on 18 tasks <span class="wb-state" data-state="completed">Completed</span></summary>
+      <p>Mean of two seeds against random initialization.</p>
+      <button type="button" class="wb-chat" data-workboard-experiment="transfer-01">Open chat</button>
+    </details>
     <div class="wb-detail">
       <h2>Error by model size</h2>
       <table>…</table>
@@ -101,11 +109,12 @@ The kit gives every board the same type, spacing, state marks and tables, and it
 | `wb-state` with `data-state` | `planned`, `running`, `blocked`, `completed`, `failed` or `canceled`, on a `<p>` or `<span>` with a word inside |
 | `wb-stats` | A `<dl>` with at most three numbers that carry the result |
 | `wb-next` | The next action or open decision, once per page. The label goes in a leading `<b>` |
-| `wb-row` | A run or file with its name first and a value or state second. Use a `<button>` for a linked experiment |
+| `wb-row` | A `<div>` for a file, setting or check with its name first and a value or state second. It is not clickable |
+| `wb-chat` | The [Open chat button](#connect-experiments-to-questions) of a run, inside its `<details>` or at the end of the current topic |
 | `wb-bar` | `<div class="wb-bar"><div style="width:64%"></div></div>`, only for a measured total |
 | `<table>` | Name in the first column, numbers aligned right. `wb-best` marks the row or cell behind the headline, and `wb-text` on the table aligns words left. Use at most four columns in the sidebar |
 | `wb-scroll` | A `<div>` around a long table, list or log in the details tab. Avoid it in the sidebar, where a second scroll area gets in the way |
-| `<details>` | Method, limits and evidence. Use at most two in a section, and combine the rest |
+| `<details>` | A run with its name and state in the `<summary>`, or the method, limits and evidence. Besides runs, use at most two in a section and combine the rest |
 | `wb-note`, `<small>` | Sources, seeds and observation times |
 | `wb-good`, `wb-bad` | Color for a number that is better or worse than its comparison |
 | `wb-detail`, `wb-brief` | Content shown only in the details tab, or only in the sidebar |
@@ -120,7 +129,7 @@ The kit sets the limits marked with a star. Keep to the others when you choose t
 | Image, chart or video height* | `max-height: 240px` | `max-height: 420px` |
 | `wb-scroll` height* | `max-height: 240px` | `max-height: 420px` |
 | Current topic height | About 640px at a width of 320px | No limit |
-| Table rows, `wb-row` runs and other topics | At most five of each | No limit, but put more than 15 rows in `wb-scroll` |
+| Table rows, `wb-row` lines, runs and other topics | At most five of each | No limit, but put more than 15 rows in `wb-scroll` |
 
 Never set a height limit on the page or a topic, because it would cut off content. When the sidebar runs over, shorten the text, move evidence to `wb-detail` or combine topics. Do not set fixed widths.
 
