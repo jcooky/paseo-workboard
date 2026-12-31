@@ -64,6 +64,12 @@ export class Store {
     if (!r) throw Error("Revision #" + v + " does not exist in this workspace.");
     return r as Revision;
   }
+  // Call inside lock() after checking that r.version follows the head.
+  append(ws: string, r: Revision) {
+    this.db
+      .prepare("INSERT INTO revisions(ws,version,parent,base,at,author,reason,target,html) VALUES(?,?,?,?,?,?,?,?,?)")
+      .run(ws, r.version, r.parent, r.base, r.at, r.author, r.reason, r.target, r.html);
+  }
   history(ws: string, before = Number.MAX_SAFE_INTEGER, limit = 20): Result {
     const versions = this.db
       .prepare("SELECT " + columns + " FROM revisions WHERE ws=? AND version<? ORDER BY version DESC LIMIT ?")
@@ -179,9 +185,7 @@ export class Store {
       regions(next);
       if (next === latest.html) return { version: latest.version, summary: "No changes" };
       const version = latest.version + 1;
-      this.db
-        .prepare("INSERT INTO revisions(ws,version,parent,base,at,author,reason,target,html) VALUES(?,?,?,?,?,?,?,?,?)")
-        .run(ws, version, latest.version, op.base, at, author, reason, target, next);
+      this.append(ws, { version, parent: latest.version, base: op.base, at, author, reason, target, html: next });
       return {
         version,
         at,

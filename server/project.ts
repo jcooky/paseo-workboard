@@ -102,34 +102,31 @@ export function project(
       throw Error("board.html differs from the last revision. Import just the HTML or export history again.");
     return store.lock(() => {
       if (store.head(ws) !== 0) throw Error("Another editor has already created the board.");
-      const add = store.db.prepare(
-        "INSERT INTO revisions(ws,version,parent,base,at,author,reason,target,html) VALUES(?,?,?,?,?,?,?,?,?)",
-      );
-      for (const r of rows) add.run(ws, r.version, r.parent, r.base, r.at, r.author, r.reason, r.target, r.html);
+      for (const row of rows) store.append(ws, row);
       return { version: rows.length, summary: "Imported history from Git. Author IDs come from the file." };
     });
   }
   if (!head) throw Error("Create a board first.");
   if (initial.log !== null && !op.history)
     throw Error("history.jsonl already exists. Include history or move the file aside.");
-  const snapshot = store.read(ws, head);
   let log = "";
   if (op.history) {
+    let size = 0;
     for (let v = 1; v <= head; v++) {
-      log += JSON.stringify(store.read(ws, v)) + "\n";
-      if (log.length > maxLog) throw Error("History exceeds 32 MiB. Export just the HTML.");
+      const line = JSON.stringify(store.read(ws, v)) + "\n";
+      size += Buffer.byteLength(line);
+      if (size > maxLog) throw Error("History exceeds 32 MiB. Export just the HTML.");
+      log += line;
     }
-    if (Buffer.byteLength(log) > maxLog) throw Error("History exceeds 32 MiB.");
   }
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  if (!lstatSync(dir).isDirectory()) throw Error("Check the export directory.");
-  const lock = join(dir, ".export.lock");
-  const fd = openSync(lock, "wx", 0o600);
-  try {
+  // Exports on this host share the database, so its write lock also serializes them.
+  // Unlike a lock file, it is released if the process stops partway.
+  return store.lock(() => {
     if (files(dir).token !== initial.token || store.head(ws) !== head)
       throw Error("Another edit changed the content. Check the files again.");
     if (op.history) save(dir, "history.jsonl", log);
-    save(dir, "board.html", snapshot.html);
+    save(dir, "board.html", store.read(ws, head).html);
     return {
       version: head,
       summary:
@@ -138,8 +135,5 @@ export function project(
         (op.history ? " and history.jsonl" : "") +
         " saved. Review the files before staging them in Git.",
     };
-  } finally {
-    closeSync(fd);
-    rmSync(lock, { force: true });
-  }
+  });
 }

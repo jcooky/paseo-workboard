@@ -195,6 +195,16 @@ test("file changes and symlinks never silently replace the project copy", (t) =>
   symlinkSync(dir, join(other, ".paseo-workboard"));
   assert.throws(() => project(store, "ws", "a", other, status));
 });
+test("an interrupted export does not block the next one", (t) => {
+  const dir = temp(t),
+    store = fixture(t);
+  mkdirSync(join(dir, ".paseo-workboard"));
+  writeFileSync(join(dir, ".paseo-workboard", ".export.lock"), "");
+  const { token } = project(store, "ws", "a", dir, { op: "project", action: "status" });
+  const res = project(store, "ws", "a", dir, { op: "project", action: "export", token, base: 1 });
+  assert.match(res.summary!, /saved/);
+  assert.equal(readFileSync(join(dir, ".paseo-workboard", "board.html"), "utf8"), html);
+});
 
 test("projectless fallback only accepts a real managed directory for this id", (t) => {
   const home = temp(t),
