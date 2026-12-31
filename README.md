@@ -4,12 +4,13 @@ A shared page for each [Paseo](https://paseo.sh) workspace. See what your agents
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/workboard-dark.png">
-  <img src="docs/images/workboard-light.png" alt="Two Workboard views with sample data. The sidebar shows an agent's current task, a training curve and recent results. The experiment list groups runs by topic with their status and outcome.">
+  <img src="docs/images/workboard-light.png" alt="Two Workboard views with sample data. The sidebar shows an agent's current task, then the main finding with key numbers, the next step, a training curve and recent runs. The experiment list groups runs by topic with their status and outcome.">
 </picture>
 
 ## What you can do
 
 - **Follow the work.** A status line shows what each agent is doing and how many of its tasks are done.
+- **See the outcome first.** Agents build pages with a shared design kit. The main finding, its state and the next step come first, and other topics stay on one line each.
 - **Shape the page.** You and your agents edit the same HTML, CSS and JavaScript. Every save becomes a revision you can compare or restore, and conflicting edits are kept as drafts.
 - **Keep track of experiments.** Agents record their runs by topic. Select a run to open the chat it started in.
 - **Search past chats.** Find earlier questions and answers from the workspace's visible chats.

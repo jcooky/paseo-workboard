@@ -36,7 +36,7 @@ git diff --check
 
 `npm run format` applies the formatter and the safe lint fixes. Component tests render the client with [small doubles](client/testing) for React Native and the Paseo host, so also try UI changes in a browser.
 
-For UI changes, check compact and wide views in light and dark themes. Use sample data in screenshots. Keep generated files, personal board exports and local databases out of commits.
+For UI changes, check compact and wide views in light and dark themes. The board design kit is in [client/kit.css](client/kit.css). When you change its classes, states or size limits, update the [agent guide](skills/paseo-workboard/SKILL.md#design) too. A test compares them. Use sample data in screenshots. Keep generated files, personal board exports and local databases out of commits.
 
 ## Release
 

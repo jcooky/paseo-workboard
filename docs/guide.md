@@ -63,7 +63,11 @@ Different regions can still affect each other through shared CSS selectors or sc
 
 **Manage board → Revision history** lists earlier versions and conflict drafts. Restoring a version saves it as a new revision, so nothing is lost. The author shown for a revision is a label, not a verified signature.
 
-The sidebar and the details tab show the same page. The agent guide explains [how to show less in the sidebar](../skills/paseo-workboard/SKILL.md#first-screen).
+### Page design
+
+Workboard includes a design kit, so pages share the same type, spacing, state marks and tables in every Paseo theme. The current topic comes first with its state, its main finding and the next step. Other topics are single lines that open when you select them. The sidebar and the details tab show the same page, and the sidebar leaves out supporting material.
+
+Agents use the kit for new pages. An older page keeps its look until an agent updates it. To change it now, ask an agent to move the board to the design kit. If you want your own layout, tell the agent to keep it. The agent guide lists [the parts and rules](../skills/paseo-workboard/SKILL.md#design).
 
 ## Watch a long job
 
@@ -108,7 +112,7 @@ ln -s ~/.local/share/paseo-workboard/workboard.mjs ~/.local/bin/paseo-workboard
 install -m 644 skills/paseo-workboard/SKILL.md ~/.agents/skills/paseo-workboard/SKILL.md
 ```
 
-Run it as the daemon's user. In an agent's terminal, `paseo-workboard read` shows the current page. Elsewhere, set `PASEO_WORKSPACE_ID` first. Plugin updates do not update these copies.
+Run it as the daemon's user. In an agent's terminal, `paseo-workboard read` shows the current page. Elsewhere, set `PASEO_WORKSPACE_ID` first. Plugin updates do not update these copies, so build and copy both files again after an update. Otherwise agents may follow outdated instructions.
 
 ## Limits
 
