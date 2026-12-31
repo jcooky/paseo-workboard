@@ -331,7 +331,11 @@ export function Document({
       const current: Result = JSON.parse(
         await rpc({ workspaceId: reference.id, request: JSON.stringify({ op: "data" }), since: previous?.cursor }),
       );
-      return { ...current, data: current.data ?? previous?.data ?? empty };
+      return {
+        ...current,
+        data: current.data ?? previous?.data ?? empty,
+        progress: current.progress ?? previous?.progress,
+      };
     },
     refetchInterval: mode === "view" ? 3000 : false,
     retry: 1,
@@ -588,6 +592,7 @@ export function Document({
         reference={reference}
         call={call}
         runCursor={state.data?.runCursor}
+        progress={state.data?.progress}
         openAgent={openAgent}
         board={(onExperiment) =>
           doc.data?.html ? (

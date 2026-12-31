@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const buildLabel = "v0.1.0-r5";
+export const buildLabel = "v0.1.0-r6";
 export const LIMIT = 256 * 1024;
 const version = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const base = version.describe("Version you read. Use 0 only for the first save.");
@@ -22,6 +22,18 @@ export const question = z.object({
 });
 export type Question = z.infer<typeof question>;
 export const ops = {
+  progress: z.object({
+    phase: z.enum(["start", "step", "blocked", "finish"]),
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(140)
+      .regex(/^[^\r\n]+$/)
+      .describe("One short, user-facing action or outcome"),
+    done: version.optional().describe("Actual completed items, only with total"),
+    total: version.positive().optional().describe("Known item count, only with done"),
+  }),
   read: z.object({
     version: version.optional(),
     target: target.optional(),
@@ -98,7 +110,9 @@ export type Run = Omit<z.infer<typeof ops.experiment>, "base"> & {
   author: string;
   at: string;
 };
+export type Progress = z.infer<typeof ops.progress> & { author: string; at: string };
 export type Result = {
+  progress?: Progress[];
   runs?: Run[];
   more?: boolean;
   runCursor?: number;

@@ -9,11 +9,12 @@ function main() {
   const agent = process.env.PASEO_AGENT_ID;
   if (!ws || !name || extras.length)
     throw Error(
-      "Usage in a Paseo workspace: workboard <read|write|patch|patch_many|experiment|experiments|link|history|diff|restore|data|publish|project> '[JSON object]' (or - for stdin)",
+      "Usage in a Paseo workspace: workboard <progress|read|write|patch|patch_many|experiment|experiments|link|history|diff|restore|data|publish|project> '[JSON object]' (or - for stdin)",
     );
   const value = JSON.parse(arg === "-" ? readFileSync(0, "utf8") : (arg ?? "{}"));
   const action = parseAction({ ...value, op: name });
-  const author = agent ? "cli:" + agent : "cli:local";
+  if (name === "progress" && !agent) throw Error("progress requires PASEO_AGENT_ID.");
+  const author = name === "progress" && agent ? agent : "cli:" + (agent || "local");
   const store = new Store();
   try {
     const result =

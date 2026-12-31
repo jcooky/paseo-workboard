@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
-import type { Action, Draft, Stamp, Result, Signal, Run, Question } from "../shared/protocol.ts";
+import type { Action, Draft, Stamp, Result, Signal, Run, Question, Progress } from "../shared/protocol.ts";
 import { compare, part, ranges, replaceParts, regions } from "./document.ts";
 
 type Revision = Stamp & { html: string };
@@ -33,6 +33,9 @@ export class Store {
       seq INTEGER PRIMARY KEY,ws TEXT NOT NULL,id TEXT NOT NULL,version INTEGER NOT NULL,
       at TEXT,author TEXT,source TEXT NOT NULL,UNIQUE(ws,id,version));
     CREATE INDEX IF NOT EXISTS links_by_ws ON experiment_links(ws,seq);
+    CREATE TABLE IF NOT EXISTS progress(
+      ws TEXT NOT NULL,author TEXT NOT NULL,at TEXT NOT NULL,phase TEXT NOT NULL,text TEXT NOT NULL,
+      done INTEGER,total INTEGER,PRIMARY KEY(ws,author));
     CREATE TABLE IF NOT EXISTS samples(ws TEXT PRIMARY KEY,cursor INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS signals(
       ws TEXT,channel TEXT,version INTEGER,at TEXT,author TEXT,json TEXT,PRIMARY KEY(ws,channel,version));
@@ -257,6 +260,29 @@ export class Store {
       return { version: this.head(ws), runs: this.experiments(ws, id).runs?.slice(0, 1) };
     });
   }
+  // One replaceable checkpoint per visible agent. Never feed it to user scripts or Git.
+  progress(ws: string): Progress[] {
+    const rows = this.db
+      .prepare("SELECT author,at,phase,text,done,total FROM progress WHERE ws=? ORDER BY at DESC")
+      .all(ws);
+    return rows.map(({ done, total, ...item }) => (done == null ? item : { ...item, done, total })) as Progress[];
+  }
+  checkpoint(ws: string, author: string, op: Extract<Action, { op: "progress" }>): Result {
+    const { phase, text, done, total } = op;
+    if ((done === undefined) !== (total === undefined) || (done !== undefined && total !== undefined && done > total))
+      throw Error("완료 수와 전체 수를 함께 입력하고, 완료 수는 전체 수 이하로 지정하세요.");
+    const at = new Date().toISOString();
+    return this.lock(() => {
+      this.db
+        .prepare("INSERT OR REPLACE INTO progress(ws,author,at,phase,text,done,total) VALUES(?,?,?,?,?,?,?)")
+        .run(ws, author, at, phase, text, done ?? null, total ?? null);
+      this.tick(ws);
+      return { version: this.head(ws), progress: [{ author, at, phase, text, done, total }] };
+    });
+  }
+  private tick(ws: string) {
+    this.db.prepare("INSERT INTO samples(ws,cursor) VALUES(?,1) ON CONFLICT(ws) DO UPDATE SET cursor=cursor+1").run(ws);
+  }
   cursor(ws: string) {
     return Number(this.db.prepare("SELECT cursor AS id FROM samples WHERE ws=?").get(ws)?.id ?? 0);
   }
@@ -296,14 +322,14 @@ export class Store {
       this.db
         .prepare("INSERT INTO signals(ws,channel,version,at,author,json) VALUES(?,?,?,?,?,?)")
         .run(ws, op.channel, version, at, author, op.json);
-      this.db
-        .prepare("INSERT INTO samples(ws,cursor) VALUES(?,1) ON CONFLICT(ws) DO UPDATE SET cursor=cursor+1")
-        .run(ws);
+      this.tick(ws);
       return { version: this.head(ws), data: [{ channel: op.channel, at, version, author, value }] };
     });
   }
   run(ws: string, author: string, op: Exclude<Action, { op: "project" }>): Result {
     switch (op.op) {
+      case "progress":
+        return this.checkpoint(ws, author, op);
       case "link":
         return this.link(ws, author, op);
       case "experiment":

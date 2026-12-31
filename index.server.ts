@@ -5,9 +5,12 @@ import { boardRpc } from "./shared/rpc";
 import { managedRoot } from "./server/workspace";
 import { Store } from "./server/state";
 import { project } from "./server/project";
+import { instructions } from "./server/instructions";
 import { guide } from "./server/guide.generated";
 
 const descriptions: Record<Name, string> = {
+  progress:
+    "Update your live Workboard line at start, each meaningful step, when blocked and at finish. No HTML read, ID or base required. Use measured done and total together or omit both. Never include secrets or chat text.",
   read: "Read this workspace's Workboard HTML, version and static IDs. target returns inner HTML. draft retrieves a conflict. Set guide:true for authoring instructions.",
   write:
     "Replace the entire shared HTML board, including inline CSS/JS. Read first. Use the observed base version, 0 only if empty. On conflict inspect the returned draft and merge.",
@@ -54,11 +57,12 @@ export default function contribute(server: PluginServerContext) {
   server.handle(boardRpc, async ({ workspaceId, request, since }, { paseo }) => {
     const root = await directory(workspaceId, paseo);
     const action = parseAction(JSON.parse(request));
+    if (action.op === "progress") throw Error("Only an agent can report its own progress.");
     if (action.op === "data" && !action.channel && action.version === undefined) {
       const cursor = store.cursor(workspaceId);
       const runCursor = store.runCursor(workspaceId);
       if (since === cursor) return JSON.stringify({ version: store.head(workspaceId), cursor, runCursor });
-      return JSON.stringify({ ...store.data(workspaceId), cursor, runCursor });
+      return JSON.stringify({ ...store.data(workspaceId), cursor, runCursor, progress: store.progress(workspaceId) });
     }
     return JSON.stringify(await run(workspaceId, "user", action, paseo, root));
   });
@@ -71,6 +75,7 @@ export default function contribute(server: PluginServerContext) {
         try {
           if (!agent.workspaceId) throw Error("Workboard requires a workspace.");
           const action = parseAction({ ...input, op });
+          if (action.op === "progress" && agent.background) throw Error("Progress requires a visible agent.");
           if (action.op === "experiment" && action.base === 0 && !agent.background) {
             // A timeline lookup can fail for providers without history. Always save the run.
             let source;
@@ -99,20 +104,12 @@ export default function contribute(server: PluginServerContext) {
   );
   const stop = server.addHook("agent.open.before", async ({ request }) => {
     if (!request.workspaceId || request.purpose === "history" || !request.capabilities.tools) return;
-    const allowed = tools.filter((t) => !request.capabilities.disabledTools.includes(t.name));
-    const has = (name: string) => allowed.some((t) => t.name === "workboard_" + name);
-    const hint = [
-      "Paseo Workboard automatically indexes visible conversation turns locally. Do not duplicate transcripts.",
-      has("experiment") && has("experiments")
-        ? "Proactively record substantive research runs (training, inference, evaluation, tests) without being asked. Use workboard_experiments to check IDs and workboard_experiment at start and outcome with topic, stable run ID, status and evidence. Use a separate ID per run, no secrets. Skip examples, casual mentions and trivial checks. Link HTML experiment rows with data-workboard-experiment set to the run ID. The first tool save links the current question when available. Rows open the original conversation tab. Keep transcripts out of the sidebar."
-        : "",
-      has("read") && has("patch") && has("write")
-        ? "For long work, significant decisions, topic changes or handoffs, keep the shared HTML Workboard useful without waiting for a request. The saved HtmlFrame is the first screen. Lead with a compact task summary and real progress. Collapse details and keep transcripts in search. Use the paseo-workboard skill or workboard_read({guide:true}). Preserve other work and designs. IDs are coordination hints, not ownership. Read the actual base before editing. Resolve conflicts before retrying."
-        : "",
-      has("patch_many") ? "Use workboard_patch_many for related markup, CSS and JS edits." : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const allowed = tools.filter(
+      (t) =>
+        !request.capabilities.disabledTools.includes(t.name) &&
+        !(request.background && t.name === "workboard_progress"),
+    );
+    const hint = instructions(allowed.map((t) => t.name));
     return {
       ...request,
       tools: [...request.tools, ...allowed],
@@ -120,7 +117,7 @@ export default function contribute(server: PluginServerContext) {
       !request.background &&
       request.purpose === "interactive" &&
       request.provider !== "zcode" &&
-      has("read")
+      hint
         ? { appendSystemPrompt: [...(request.appendSystemPrompt ?? []), hint] }
         : {}),
     };

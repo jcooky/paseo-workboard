@@ -1,6 +1,6 @@
 ---
 name: paseo-workboard
-description: Use proactively for substantial work in a Paseo workspace, especially research, training, inference, testing, decisions and handoffs. Also use for agent-authored Workboard HTML, concurrent edits, monitoring and Git snapshots. Skip one-off answers and trivial checks.
+description: Keep the live Paseo Workboard updated using workboard_progress at start, step changes and finish for multi-step jobs, research, training, inference, tests and deliverables. Also use for agent-authored Workboard HTML, concurrent edits, monitoring and Git snapshots. Skip one-off answers and trivial checks.
 ---
 
 # Workboard
@@ -8,6 +8,15 @@ description: Use proactively for substantial work in a Paseo workspace, especial
 Use the board as a living surface for the current work. Choose the form for the task, with no mandatory layout or sections. A research task might benefit from a claim, evidence and next test. A running job might need a trend, last reading, ETA if known, and failure state. A long conversation can move to a different task. Save a checkpoint, keep important decisions and links discoverable, and redesign when useful. Distinguish measured data from examples. Do not expose secrets, raw private transcripts or credentials.
 
 ## Update without waiting for a prompt
+
+The user watches Workboard as you work. On multi-step jobs, research, tests and deliverables, look up `workboard_progress` and use it at the following checkpoints unless the user opts out. Quick answers, simple lookups and tiny edits need no report.
+
+1. On starting, call `workboard_progress` with `{"phase":"start","text":"Checking the failing test"}`. Use the user's language and name the actual task. This line is your own, so it needs no HTML read, ID or version.
+2. When the step changes, use `phase:"step"` with one plain sentence. Use `phase:"blocked"` when waiting for a decision, then `step` when you resume. For a measured count only, supply both `done` and `total`. Never guess a percent. Skip routine tool calls, command text, logs, credentials and private conversation.
+3. Before the final reply, use `phase:"finish"` with the verified outcome, including any failure or limitation. Report outstanding blockers as blocked. Keep durable decisions, results and experiment links in the HTML itself. Update a stale summary on handoff even if the line was updated. Avoid rewriting HTML for each step.
+
+The latest line is scoped to the visible agent in this workspace. The client hides previous requests' reports and plans as new questions arrive. The app also observes visible agent status and to-do lists directly. Neither the live line nor the conversation goes into the editable frame or Git. Do not add a duplicate ticker. If the tool is unavailable and the companion CLI is installed, use `paseo-workboard progress '{"phase":"step","text":"Checking the result"}'` in the originating agent's environment. Never imitate another agent. After compaction, look up the tool again and continue at the next meaningful step.
+
 
 Paseo already displays a searchable conversation timeline and related mentions. Do not copy the transcript. Keep the shared page current at meaningful milestones, a topic change, or a handoff, even when the user does not mention Workboard. Read first. Create a useful task-specific page if empty. Preserve other ongoing work and custom layouts. Summarize decisions, open questions and links briefly. Skip cosmetic churn, raw logs, sensitive data and routine tool calls. If the user asks to leave the board alone, respect that.
 

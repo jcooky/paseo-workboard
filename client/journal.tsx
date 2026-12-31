@@ -1,27 +1,17 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import type { Action, Question, Result, Run } from "../shared/protocol";
-import {
-  experimentAgent,
-  matches,
-  previewText,
-  readJournal,
-  stages,
-  turns,
-  type Journal,
-  type Turn,
-  type Plan,
-} from "../shared/journal";
+import { useAgent, useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
+import type { Action, Question, Result, Run, Progress } from "../shared/protocol";
+import { experimentAgent, matches, previewText, readJournal, stages, turns, type Journal } from "../shared/journal";
 import { locateQuestion } from "../shared/outline";
 import { cancelJump, requestJump } from "./web";
 import { AgentName, when, status, ExperimentView } from "./experiment";
 import { Button, Field, Label, grow, row, useTheme } from "./ui";
 import { Page } from "./frame";
 import { overview } from "../shared/summary";
-
-type Feed = { items: Turn[]; plan?: Plan; loading?: boolean; error?: string };
+import { activities, actionName, type Feed } from "../shared/activity";
+import { ActivityLine } from "./activity";
 type Api = (op: Action) => Promise<Result>;
 type Change = (agent: string, payload: Partial<Feed>) => void;
 function queue() {
@@ -48,6 +38,15 @@ const Observer = memo(function Observer({
   schedule: ReturnType<typeof queue>;
 }) {
   const paseo = usePaseo();
+  const liveAgent = useAgent(agent, (a) => ({
+    status: a.status,
+    attentionReason: a.attentionReason,
+    title: a.title,
+    provider: a.provider,
+  }));
+  useEffect(() => {
+    update(agent.key, { live: liveAgent });
+  }, [agent.key, liveAgent, update]);
   useEffect(() => {
     const timeline = paseo.agents.ref(agent).timeline;
     let active = true,
@@ -67,7 +66,7 @@ const Observer = memo(function Observer({
       if (clear) {
         old = undefined;
         reset++;
-        post({ items: [], plan: undefined, loading: true });
+        post({ items: [], plan: undefined, loading: true, action: undefined, outcome: undefined });
       }
       dirty = true;
       if (!busy && !timer) timer = setTimeout(refresh, 1600);
@@ -102,6 +101,7 @@ const Observer = memo(function Observer({
           post({
             items: turns(agent.key, data.messages, data.end?.epoch),
             plan: data.plan,
+            switching: false,
             loading: false,
             error: connected ? undefined : "실시간 연결 재시도 중",
           });
@@ -132,6 +132,19 @@ const Observer = memo(function Observer({
     function connect() {
       try {
         subscription = timeline.subscribe(({ event }) => {
+          if (!active) return;
+          if (event.type === "timeline" && event.item.type === "tool_call") {
+            post({ action: event.item.status === "running" ? actionName(event.item.detail?.type) : undefined });
+            return;
+          }
+          if (event.type === "turn_started" || (event.type === "timeline" && event.item.type === "user_message"))
+            post({ action: undefined, outcome: undefined, switching: true });
+          if (event.type === "turn_completed" || event.type === "turn_failed" || event.type === "turn_canceled")
+            post({
+              action: undefined,
+              outcome:
+                event.type === "turn_failed" ? "failed" : event.type === "turn_canceled" ? "canceled" : "completed",
+            });
           if (event.type === "error") disconnected();
           else if (["replacement", "rewind", "subscription_restored"].includes(event.type)) later(true);
           else if (
@@ -233,6 +246,7 @@ export function JournalView({
   call,
   openAgent,
   runCursor,
+  progress = [],
   board,
   tab,
   run,
@@ -245,6 +259,7 @@ export function JournalView({
   call: Api;
   openAgent?: (ref: AgentRef) => void;
   runCursor?: number;
+  progress?: Progress[];
   board: (onExperiment?: (id: string) => void) => React.ReactNode;
 }) {
   const { colors: c } = useTheme();
@@ -344,8 +359,16 @@ export function JournalView({
   const custom = tab === "board" ? board(run ? undefined : openExperiment) : null;
   const automatic = tab === "summary" || (tab === "board" && !custom);
   const currentPlan = entries[0] ? feeds[entries[0].agent]?.plan : undefined;
+  const lines = activities(agents, feeds, progress, list.data ?? []);
   const summary = automatic
-    ? overview(entries, currentPlan, list.data ?? [], pending || list.isLoading, !!errors.length || !!list.error)
+    ? overview(
+        entries,
+        currentPlan,
+        list.data ?? [],
+        pending || list.isLoading,
+        !!errors.length || !!list.error,
+        Boolean(lines[0]?.text),
+      )
     : "";
   const showTurns = !experiments || !!q || mentions;
 
@@ -356,6 +379,7 @@ export function JournalView({
       ))}
       {/* Keep the list or HtmlFrame mounted so Back preserves its search, scroll and local HTML state. */}
       <View style={{ flex: 1, minHeight: 0, display: run ? "none" : "flex" }}>
+        {(tab === "board" || automatic) && <ActivityLine items={lines} />}
         {automatic ? (
           <Page key="automatic" source={summary} data={[]} onExperiment={run ? undefined : openExperiment} />
         ) : tab === "board" ? (

@@ -15,15 +15,22 @@ const clean = (s: string, n = 84) => {
 };
 const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const state = { running: "진행 중", planned: "예정", failed: "실패", completed: "완료", canceled: "취소" };
-export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], waiting: boolean, problem: boolean) {
+export function overview(
+  turns: Turn[],
+  plan: Plan | undefined,
+  runs: Run[],
+  waiting: boolean,
+  problem: boolean,
+  live = false,
+) {
   const turn = turns[0];
-  const active = plan && (!turn || Date.parse(plan.at) >= Date.parse(turn.at)) ? plan.items : [];
+  const active = !live && plan && (!turn || Date.parse(plan.at) >= Date.parse(turn.at)) ? plan.items : [];
   const done = active.filter((x) => x.completed || x.status === "completed").length;
   const todo = active.filter((x) => !x.completed && x.status !== "completed");
   const step = todo.find((x) => x.status === "in_progress") ?? todo[0];
   const running = runs.find((r) => r.status === "running");
   const latest = turn ? previewText(turn, "") : "";
-  const featured = !step ? (running ?? (!turn ? runs[0] : undefined)) : undefined;
+  const featured = !live && !step ? (running ?? (!turn ? runs[0] : undefined)) : undefined;
   const focus = step?.text || featured?.title || clean(latest, 105).replace(/([.!?])\s.*/, "$1") || turn?.prompt;
   const title = step
     ? step.status === "in_progress"
@@ -63,8 +70,12 @@ export function overview(turns: Turn[], plan: Plan | undefined, runs: Run[], wai
    .track div{height:100%;background:var(--paseo-accent)}
    .bullet{color:var(--paseo-muted)}footer{margin-top:16px;color:var(--paseo-muted);font-size:12px}
   </style>
-  <h2>${title}</h2>
-  <p>${featured ? `<button data-workboard-experiment="${featured.id}">${text(featured.title, 105)}</button>` : focus ? text(focus, 105) : waiting ? "작업을 확인하고 있습니다." : "대화를 시작하면 여기에 작업 현황이 표시됩니다."}</p>
+  ${
+    live
+      ? ""
+      : `<h2>${title}</h2>
+  <p>${featured ? `<button data-workboard-experiment="${featured.id}">${text(featured.title, 105)}</button>` : focus ? text(focus, 105) : waiting ? "작업을 확인하고 있습니다." : "대화를 시작하면 여기에 작업 현황이 표시됩니다."}</p>`
+  }
   ${
     active.length
       ? `<section><div class="row"><b class="name">${percent}%</b><small>할 일 ${done} / ${active.length} 완료</small></div>
