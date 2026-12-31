@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["**", "!dist", "!**/*.generated.ts", "!package-lock.json", "!skills"] },
+  "files": { "includes": ["**", "!dist", "!**/*.generated.ts", "!package-lock.json", "!**/*.md"] },
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "linter": {
     "rules": {
