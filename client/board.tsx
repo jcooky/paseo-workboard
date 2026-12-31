@@ -22,7 +22,7 @@ type Props = {
 };
 function Board(props: Props) {
   const layout = useWorkspaceLayout(props.reference.id);
-  const [switching, setSwitch] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const title = useWorkspace(props.reference, (w) => w.title || w.name);
   const select = props.switchWorkspace;
   if (switching && select)
@@ -30,10 +30,10 @@ function Board(props: Props) {
       <Workspaces
         current={props.reference}
         select={(ws) => {
-          setSwitch(false);
+          setSwitching(false);
           select(ws);
         }}
-        back={() => setSwitch(false)}
+        back={() => setSwitching(false)}
       />
     );
   return (
@@ -41,7 +41,7 @@ function Board(props: Props) {
       reference={props.reference}
       title={title || "Workboard"}
       openAgent={props.openAgent}
-      spaces={select ? () => setSwitch(true) : undefined}
+      spaces={select ? () => setSwitching(true) : undefined}
       detail={props.detail}
       showDetails={(view) => {
         showDetails(layout, view);

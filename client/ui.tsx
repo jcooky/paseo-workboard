@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from "react-native";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { useAgent, type AgentRef, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 
 type Theme = PluginSidebarViewProps["theme"];
 export const ThemeContext = createContext<Theme | null>(null);
@@ -10,6 +10,7 @@ export function useTheme() {
 }
 export const row = { flexDirection: "row", alignItems: "center", gap: 6 } as const;
 export const grow = { flex: 1, minWidth: 0 };
+
 export function Label({
   children,
   muted,
@@ -143,3 +144,48 @@ export function Top({
     </View>
   );
 }
+
+export function Source({ text }: { text: string }) {
+  const { colors: c, fontSize } = useTheme();
+  return (
+    <Text
+      selectable
+      style={{
+        color: c.foreground,
+        fontFamily: "monospace",
+        fontSize: fontSize?.sm ?? 12,
+        backgroundColor: c.surface1,
+        padding: 10,
+      }}
+    >
+      {text}
+    </Text>
+  );
+}
+
+export function Hint({ text }: { text: string }) {
+  const { colors: c } = useTheme();
+  return (
+    <Label small style={{ color: c.statusWarning, padding: 9 }}>
+      {text}
+    </Label>
+  );
+}
+
+export function AgentName({ agent }: { agent: AgentRef }) {
+  const name = useAgent(agent, (a) => a.title || a.provider);
+  return (
+    <Label small muted lines={1} style={grow}>
+      {name || "Chat"}
+    </Label>
+  );
+}
+
+export const when = (at: string) =>
+  new Date(at).toLocaleString("en-US", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });

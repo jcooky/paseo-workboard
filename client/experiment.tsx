@@ -1,29 +1,12 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAgent, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
+import type { AgentRef, WorkspaceRef } from "@getpaseo/plugin/client";
 import { statusLabels, type Question, type Run } from "../shared/protocol";
-import type { Feed } from "../shared/activity";
 import { questionIndex, stages, type Turn } from "../shared/journal";
 import type { Call } from "./api";
-import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
-
-export function AgentName({ agent }: { agent: AgentRef }) {
-  const name = useAgent(agent, (a) => a.title || a.provider);
-  return (
-    <Label small muted lines={1} style={grow}>
-      {name || "Chat"}
-    </Label>
-  );
-}
-export const when = (at: string) =>
-  new Date(at).toLocaleString("en-US", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+import { loadingFeeds, type Feeds } from "./feeds";
+import { AgentName, Button, Field, Label, Top, row, useTheme, when } from "./ui";
 
 type Props = {
   id: string;
@@ -31,7 +14,7 @@ type Props = {
   error: Error | null;
   reference: WorkspaceRef;
   agents: readonly AgentRef[];
-  feeds: Record<string, Feed>;
+  feeds: Feeds;
   entries: Turn[];
   openAgent?: (ref: AgentRef, source?: Question) => void;
   call: Call;
@@ -77,16 +60,16 @@ export function ExperimentView({
 }: Props) {
   const { colors: c } = useTheme();
   const cache = useQueryClient();
-  const [base, pick] = useState<number>();
-  const [query, search] = useState("");
-  const [limit, more] = useState(25);
+  const [base, setBase] = useState<number>();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(25);
   const link = useMutation({
     mutationFn: async (source: Question) => {
       if (base === undefined) return;
       const result = await call({ op: "link", id, source, base });
       await cache.invalidateQueries({ queryKey: ["workboard-runs", reference.key] });
       if (result.conflict) throw Error(result.conflict);
-      pick(undefined);
+      setBase(undefined);
     },
   });
   const run = records?.[0];
@@ -99,7 +82,7 @@ export function ExperimentView({
   const picking = base !== undefined;
   const goBack = () => {
     if (base !== undefined) {
-      pick(undefined);
+      setBase(undefined);
       link.reset();
     } else back();
   };
@@ -123,8 +106,8 @@ export function ExperimentView({
                 placeholder="Search questions"
                 value={query}
                 onChangeText={(s) => {
-                  search(s);
-                  more(25);
+                  setQuery(s);
+                  setLimit(25);
                 }}
               />
               <Label small muted>
@@ -133,9 +116,7 @@ export function ExperimentView({
               {link.error && <Label style={{ color: c.statusWarning }}>{link.error.message}</Label>}
               {!candidates.length && (
                 <Label muted>
-                  {agents.some((a) => !feeds[a.key] || feeds[a.key]?.loading)
-                    ? "Loading questions…"
-                    : "No matching questions."}
+                  {loadingFeeds(agents, feeds) ? "Loading questions…" : "No matching questions."}
                 </Label>
               )}
               {candidates.slice(0, limit).map((t) => {
@@ -158,7 +139,7 @@ export function ExperimentView({
                   </Pressable>
                 );
               })}
-              {candidates.length > limit && <Button text="Show earlier questions" action={() => more(limit + 25)} />}
+              {candidates.length > limit && <Button text="Show earlier questions" action={() => setLimit(limit + 25)} />}
             </>
           ) : (
             <>
@@ -184,9 +165,9 @@ export function ExperimentView({
               <Button
                 text={source ? "Change question" : "Link question"}
                 action={() => {
-                  search("");
-                  more(25);
-                  pick(run.linkVersion ?? 0);
+                  setQuery("");
+                  setLimit(25);
+                  setBase(run.linkVersion ?? 0);
                 }}
               />
               <RunHistory records={records} />

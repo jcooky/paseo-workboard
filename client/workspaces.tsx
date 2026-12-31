@@ -48,8 +48,8 @@ export function Workspaces({
   select: (ref: WorkspaceRef) => void;
   back?: () => void;
 }) {
-  const [term, set] = useState("");
-  const [limit, more] = useState(30);
+  const [term, setTerm] = useState("");
+  const [limit, setLimit] = useState(30);
   const workspaces = useWorkspaces({
     where: (w) =>
       !w.background &&
@@ -63,11 +63,11 @@ export function Workspaces({
     <>
       {back && <Top title="Switch workspace" back={back} />}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 12, gap: 6 }}>
-        <Field placeholder="Search workspaces and projects" value={term} onChangeText={set} />
+        <Field placeholder="Search workspaces and projects" value={term} onChangeText={setTerm} />
         {workspaces.slice(0, limit).map((ref) => (
           <WorkspaceRow key={ref.key} reference={ref} current={ref.key === current?.key} select={() => select(ref)} />
         ))}
-        {workspaces.length > limit && <Button text="Show more" action={() => more(limit + 30)} />}
+        {workspaces.length > limit && <Button text="Show more" action={() => setLimit(limit + 30)} />}
         {!workspaces.length && <Label muted>No workspaces to show.</Label>}
       </ScrollView>
     </>
