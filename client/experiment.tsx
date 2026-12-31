@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAgent, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import { statusLabels, type Action, type Question, type Result, type Run } from "../shared/protocol";
+import { statusLabels, type Question, type Run } from "../shared/protocol";
 import type { Feed } from "../shared/activity";
 import { questionIndex, stages, type Turn } from "../shared/journal";
+import type { Call } from "./api";
 import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
 
 export function AgentName({ agent }: { agent: AgentRef }) {
@@ -33,7 +34,7 @@ type Props = {
   feeds: Record<string, Feed>;
   entries: Turn[];
   openAgent?: (ref: AgentRef, source?: Question) => void;
-  call: (op: Action) => Promise<Result>;
+  call: Call;
   back: () => void;
 };
 

@@ -2,7 +2,7 @@ import { defineAgentTool, type PluginServerContext, type AgentToolContext } from
 import { errorText } from "./shared/error";
 import { latestQuestion } from "./shared/journal";
 import { ops, question, parseAction, type Name, type Action, type Result } from "./shared/protocol";
-import { boardRpc } from "./shared/rpc";
+import { boardRpc, pollRpc } from "./shared/rpc";
 import { managedRoot } from "./server/workspace";
 import { Store } from "./server/state";
 import { project } from "./server/project";
@@ -34,6 +34,19 @@ const descriptions: Record<Name, string> = {
   project:
     "Check status before export/import. Supply its token and version as base. Writes .paseo-workboard/board.html under this workspace only. Optional history includes old content and author IDs. No git commands.",
 };
+// A timeline lookup can fail for providers without history. The run is saved either way,
+// and its history offers a question picker.
+async function startingQuestion(agentId: string, paseo: AgentToolContext["paseo"]) {
+  try {
+    const page = await paseo.agents
+      .ref(agentId)
+      .timeline.refetch({ direction: "tail", projection: "projected", limit: 1, wholeTurns: true });
+    return question.safeParse(latestQuestion(agentId, page)).data;
+  } catch {
+    return undefined;
+  }
+}
+
 export default function contribute(server: PluginServerContext) {
   const store = new Store();
   async function directory(ws: string, paseo: AgentToolContext["paseo"]) {
@@ -43,29 +56,20 @@ export default function contribute(server: PluginServerContext) {
     if (!root) throw Error("Workspace not found on this host.");
     return root;
   }
-  async function run(
-    ws: string,
-    author: string,
-    action: Action,
-    paseo: AgentToolContext["paseo"],
-    root?: string,
-  ): Promise<Result> {
-    if (action.op === "project") return project(store, ws, author, root ?? (await directory(ws, paseo)), action);
-    const result = store.run(ws, author, action);
-    if (action.op === "read" && action.guide) result.guide = guide;
-    return result;
+  async function run(ws: string, author: string, action: Action, root: () => Promise<string>): Promise<Result> {
+    if (action.op === "project") return project(store, ws, author, await root(), action);
+    if (action.op === "read" && action.guide) return { ...store.readDocument(ws, action), guide };
+    return store.run(ws, author, action);
   }
-  server.handle(boardRpc, async ({ workspaceId, request, since }, { paseo }) => {
-    const root = await directory(workspaceId, paseo);
-    const action = parseAction(JSON.parse(request));
+  server.handle(boardRpc, async ({ workspaceId, action }, { paseo }) => {
     if (action.op === "progress") throw Error("Only an agent can report its own progress.");
-    if (action.op === "data" && !action.channel && action.version === undefined) {
-      const cursor = store.cursor(workspaceId);
-      const runCursor = store.runCursor(workspaceId);
-      if (since === cursor) return JSON.stringify({ version: store.head(workspaceId), cursor, runCursor });
-      return JSON.stringify({ ...store.data(workspaceId), cursor, runCursor, progress: store.progress(workspaceId) });
-    }
-    return JSON.stringify(await run(workspaceId, "user", action, paseo, root));
+    const root = await directory(workspaceId, paseo);
+    return run(workspaceId, "user", action, async () => root);
+  });
+  server.handle(pollRpc, async ({ workspaceId, since }, { paseo }) => {
+    // Rejects a workspace that no longer exists on this host.
+    await directory(workspaceId, paseo);
+    return store.poll(workspaceId, since);
   });
   const tools = (Object.keys(ops) as Name[]).map((op) =>
     defineAgentTool({
@@ -77,25 +81,11 @@ export default function contribute(server: PluginServerContext) {
           if (!agent.workspaceId) throw Error("Workboard requires a workspace.");
           const action = parseAction({ ...input, op });
           if (action.op === "progress" && agent.background) throw Error("Progress requires a visible agent.");
-          if (action.op === "experiment" && action.base === 0 && !agent.background) {
-            // A timeline lookup can fail for providers without history. Always save the run.
-            let source;
-            try {
-              const page = await paseo.agents.ref(agent.id).timeline.refetch({
-                direction: "tail",
-                projection: "projected",
-                limit: 1,
-                wholeTurns: true,
-              });
-              const parsed = question.safeParse(latestQuestion(agent.id, page));
-              if (parsed.success) source = parsed.data;
-            } catch {
-              // Unlinked runs offer a question picker in the sidebar.
-            }
-            const result = store.experiment(agent.workspaceId, agent.id, action, source);
-            return { text: JSON.stringify(result), isError: !!result.conflict };
-          }
-          const result = await run(agent.workspaceId, agent.id, action, paseo);
+          const { workspaceId: ws, id: author } = agent;
+          const first = action.op === "experiment" && action.base === 0 && !agent.background;
+          const result = first
+            ? store.experiment(ws, author, action, await startingQuestion(author, paseo))
+            : await run(ws, author, action, () => directory(ws, paseo));
           return { text: JSON.stringify(result), isError: !!result.conflict };
         } catch (e) {
           return { isError: true, text: errorText(e) };

@@ -7,9 +7,9 @@ import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { managedRoot } from "./workspace.ts";
 import { Store } from "./state.ts";
-import { project } from "./project.ts";
+import { project, projectStatus } from "./project.ts";
 import { part } from "./document.ts";
-import { parseAction } from "../shared/protocol.ts";
+import { parseAction, type DraftPage, type EditConflict, type Edited } from "../shared/protocol.ts";
 
 const html = '<main id="page"><section id="a">one</section><section id="b">two</section></main>';
 const start = { op: "write", reason: "init", base: 0, html } as const;
@@ -25,6 +25,12 @@ function fixture(t: test.TestContext) {
   db.edit("ws", "author", start);
   return db;
 }
+function rejected(result: Edited): EditConflict {
+  assert(result.conflict);
+  return result;
+}
+const draftOf = (store: Store, ws: string, res: EditConflict) =>
+  store.readDocument(ws, { op: "read", draft: res.draft.id }) as DraftPage;
 test("separate static IDs merge and preserve the unmodified source", (t) => {
   const store = fixture(t);
   store.edit("ws", "a", change);
@@ -44,15 +50,14 @@ test("same region, enclosing region, and whole document conflicts retain the los
     { ...change, target: "page", html: "whole" },
     { ...start, base: 1, html: "replacement" },
   ] as const) {
-    const res = store.edit("ws", "B", edit);
-    assert(res.conflict);
-    assert(res.advice?.includes("ID"));
-    assert(res.diff?.includes("changed"));
-    assert.equal(store.readDocument("ws", { op: "read", draft: res.draft!.id }).html, edit.html);
-    assert.throws(() => store.readDocument("else", { op: "read", draft: res.draft!.id }));
+    const res = rejected(store.edit("ws", "B", edit));
+    assert(res.advice.includes("ID"));
+    assert(res.diff.includes("changed"));
+    assert.equal(draftOf(store, "ws", res).html, edit.html);
+    assert.throws(() => draftOf(store, "else", res));
   }
   assert.equal(store.head("ws"), 2);
-  assert.equal(store.history("ws").drafts?.length, 3);
+  assert.equal(store.history("ws").drafts.length, 3);
 });
 test("rejected edits roll back, removed targets conflict, and script text is not parsed as markup", (t) => {
   const store = fixture(t);
@@ -75,9 +80,9 @@ test("restore makes a new head, diff and history pagination preserve intervening
   assert.equal(restored.version, 3);
   assert.equal(store.read("ws").html, html);
   assert.notEqual(store.read("ws", 2).html, html);
-  assert(store.run("ws", "u", { op: "diff", from: 2 }).diff?.includes("changed"));
+  assert(store.run("ws", "u", { op: "diff", from: 2 }).diff.includes("changed"));
   assert.deepEqual(
-    store.history("ws", 3, 1).versions?.map((x) => x.version),
+    store.history("ws", 3, 1).versions.map((x) => x.version),
     [2],
   );
 });
@@ -89,9 +94,11 @@ test("streamed job samples use independent versions, retain prior values and rej
   assert(store.publish("ws", "stale", sample).conflict);
   assert.equal(store.head("ws"), 1);
   assert.equal(store.cursor("ws"), 2);
+  assert.deepEqual(store.poll("ws", 2), { version: 1, cursor: 2, runCursor: 0 });
+  assert.equal(store.poll("ws", 1).data?.length, 1);
   assert.equal(store.cursor("else"), 0);
-  assert.deepEqual(store.data("ws").data?.[0].value, { step: 2 });
-  assert.deepEqual(store.data("ws", "train", 1).data?.[0].value, { step: 1 });
+  assert.deepEqual(store.data("ws").data[0].value, { step: 2 });
+  assert.deepEqual(store.data("ws", "train", 1).data[0].value, { step: 1 });
   assert.deepEqual(store.data("else").data, []);
   assert.throws(() => parseAction({ ...sample, channel: "../bad" }));
   assert.throws(() => store.publish("ws", "bad", { ...sample, base: 2, json: "invalid" }));
@@ -147,7 +154,7 @@ test("Git commit with code, fresh checkout and archive re-import preserve every 
   store.edit("ws", "a", change);
   store.publish("ws", "a", { op: "publish", channel: "test", base: 0, json: "1" });
   function transfer(ws: string, root: string, action: "import" | "export", history: boolean) {
-    const { token, version } = project(store, ws, "a", root, { op: "project", action: "status" });
+    const { token, version } = projectStatus(store, ws, root);
     return project(store, ws, "a", root, { op: "project", action, history, token, base: version });
   }
   transfer("ws", dir, "export", true);
@@ -171,7 +178,7 @@ test("Git commit with code, fresh checkout and archive re-import preserve every 
   transfer("clone", next, "import", true);
   assert.deepEqual(store.read("clone"), store.read("ws"));
   assert.deepEqual(store.read("clone", 1), store.read("ws", 1));
-  assert.equal(store.data("clone").data?.length, 0);
+  assert.equal(store.data("clone").data.length, 0);
   assert.throws(() => transfer("clone", next, "import", true));
   transfer("html", next, "import", false);
   assert.equal(store.read("html").html, store.read("ws").html);
@@ -179,9 +186,8 @@ test("Git commit with code, fresh checkout and archive re-import preserve every 
 });
 test("file changes and symlinks never silently replace the project copy", (t) => {
   const dir = temp(t),
-    store = fixture(t),
-    status = { op: "project", action: "status" } as const;
-  const token = project(store, "ws", "a", dir, status).token;
+    store = fixture(t);
+  const { token } = projectStatus(store, "ws", dir);
   const entry = { op: "project", action: "export", token, base: 1 } as const;
   project(store, "ws", "a", dir, entry);
   const dest = join(dir, ".paseo-workboard", "board.html");
@@ -190,19 +196,18 @@ test("file changes and symlinks never silently replace the project copy", (t) =>
   assert.equal(readFileSync(dest, "utf8"), "new");
   rmSync(dest);
   symlinkSync(join(dir, "outside"), dest);
-  assert.throws(() => project(store, "ws", "a", dir, status));
+  assert.throws(() => projectStatus(store, "ws", dir));
   const other = temp(t);
   symlinkSync(dir, join(other, ".paseo-workboard"));
-  assert.throws(() => project(store, "ws", "a", other, status));
+  assert.throws(() => projectStatus(store, "ws", other));
 });
 test("an interrupted export does not block the next one", (t) => {
   const dir = temp(t),
     store = fixture(t);
   mkdirSync(join(dir, ".paseo-workboard"));
   writeFileSync(join(dir, ".paseo-workboard", ".export.lock"), "");
-  const { token } = project(store, "ws", "a", dir, { op: "project", action: "status" });
-  const res = project(store, "ws", "a", dir, { op: "project", action: "export", token, base: 1 });
-  assert.match(res.summary!, /saved/);
+  const { token } = projectStatus(store, "ws", dir);
+  project(store, "ws", "a", dir, { op: "project", action: "export", token, base: 1 });
   assert.equal(readFileSync(join(dir, ".paseo-workboard", "board.html"), "utf8"), html);
 });
 
@@ -239,9 +244,9 @@ test("cross-agent batch updates HTML, CSS and JS in a single revision, preservin
   assert.equal(doc.base, 2);
   assert.equal(doc.parent, 3);
   const dir = temp(t);
-  const token = project(store, "ws", "A", dir, { op: "project", action: "status" }).token;
+  const { token } = projectStatus(store, "ws", dir);
   project(store, "ws", "A", dir, { op: "project", action: "export", history: true, token, base: 4 });
-  const tok = project(store, "new", "A", dir, { op: "project", action: "status" }).token;
+  const tok = projectStatus(store, "new", dir).token;
   project(store, "new", "A", dir, { op: "project", action: "import", history: true, token: tok, base: 0 });
   assert.deepEqual(store.read("ws"), store.read("new"));
 });
@@ -254,10 +259,10 @@ test("a conflicting common script prevents every change and retains the entire d
     { target: "css", html: "a{}" },
     { target: "js", html: "3" },
   ];
-  const conflict = store.edit("ws", "Bob", { op: "patch_many", base: 2, reason: "sync", changes });
-  assert.match(conflict.conflict!, /#js.*Alice/);
-  assert.match(conflict.advice!, /#js-a/);
-  const draft = store.readDocument("ws", { op: "read", draft: conflict.draft!.id });
+  const res = rejected(store.edit("ws", "Bob", { op: "patch_many", base: 2, reason: "sync", changes }));
+  assert.match(res.conflict, /#js.*Alice/);
+  assert.match(res.advice, /#js-a/);
+  const draft = draftOf(store, "ws", res);
   assert.deepEqual(draft.changes, changes);
   assert.equal(draft.html, undefined);
   assert.equal(store.head("ws"), 3);
@@ -275,10 +280,10 @@ test("batch rejects overlapping, duplicate, and escaping targets and drafts new 
   assert.throws(() => patch({ target: "b", html: "</section>escape" }));
   assert.equal(store.head("ws"), 1);
   store.edit("ws", "A", { ...change, html: '<p id="new">a</p>' });
-  const res = store.edit("ws", "B", { ...change, target: "b", html: '<p id="new">b</p>' });
-  assert.match(res.conflict!, /Duplicate/);
+  const res = rejected(store.edit("ws", "B", { ...change, target: "b", html: '<p id="new">b</p>' }));
+  assert.match(res.conflict, /Duplicate/);
   assert.equal(store.head("ws"), 2);
-  assert(res.draft?.id);
+  assert(res.draft.id);
 });
 test("experiment reports have their own optimistic versions, are scoped, and stay out of Git and frame data", (t) => {
   const store = fixture(t);
@@ -293,17 +298,17 @@ test("experiment reports have their own optimistic versions, are scoped, and sta
     note: "internal-only",
   } as const;
   const result = store.run("ws", "a", run);
-  assert.equal(result.runs![0].version, 1);
+  assert.equal(result.runs[0].version, 1);
   assert.equal(store.runCursor("ws"), 1);
   assert.equal(store.runCursor("other"), 0);
   assert(store.run("ws", "b", run).conflict);
   store.run("ws", "b", { ...run, status: "completed", base: 1, note: "loss=0.45" });
   assert.deepEqual(
-    store.run("ws", "u", { op: "experiments", id: "run1" }).runs!.map((s) => s.status),
+    store.run("ws", "u", { op: "experiments", id: "run1" }).runs.map((s) => s.status),
     ["completed", "running"],
   );
   assert.deepEqual(
-    store.run("ws", "u", { op: "experiments" }).runs!.map((s) => s.status),
+    store.run("ws", "u", { op: "experiments" }).runs.map((s) => s.status),
     ["completed"],
   );
   assert.deepEqual(store.run("other", "u", { op: "experiments" }).runs, []);
@@ -311,7 +316,7 @@ test("experiment reports have their own optimistic versions, are scoped, and sta
   assert.deepEqual(store.data("ws").data, []);
   assert.throws(() => parseAction({ ...run, status: "successMaybe" }));
   const dir = temp(t);
-  const token = project(store, "ws", "a", dir, { op: "project", action: "status" }).token;
+  const { token } = projectStatus(store, "ws", dir);
   project(store, "ws", "a", dir, { op: "project", action: "export", token, base: 1, history: true });
   for (const f of ["board.html", "history.jsonl"])
     assert(!readFileSync(join(dir, ".paseo-workboard", f), "utf-8").includes("internal-only"));
@@ -335,9 +340,9 @@ test("pagination returns one latest snapshot per run and all changes for one run
   for (const id of [undefined, "run1"]) {
     const one = store.experiments("ws", id);
     assert.equal(one.more, true);
-    assert.equal(one.runs!.length, 50);
-    const two = store.experiments("ws", id, one.runs!.at(-1)!.seq);
-    const all = [...one.runs!, ...two.runs!];
+    assert.equal(one.runs.length, 50);
+    const two = store.experiments("ws", id, one.runs.at(-1)!.seq);
+    const all = [...one.runs, ...two.runs];
     assert.equal(two.more, false);
     assert.equal(new Set(all.map((r) => (id ? r.version : r.id))).size, id ? 55 : 56);
   }
@@ -357,7 +362,7 @@ test("first question stays linked when another agent completes the experiment an
     note: "launch",
   } as const;
   const source = { agentId: "a", epoch: "e", seq: 10, messageId: "question-only" };
-  const run = db.experiment("ws", "a", first, source).runs![0];
+  const run = db.experiment("ws", "a", first, source).runs[0];
   assert.equal(run.linkVersion, 1);
   assert(db.experiment("ws", "b", first, { ...source, agentId: "b" }).conflict);
   db.experiment("ws", "b", { ...first, base: 1, status: "completed" }, { ...source, agentId: "b" });
@@ -365,10 +370,10 @@ test("first question stays linked when another agent completes the experiment an
   db.close();
   const saved = new Store(file);
   t.after(() => saved.close());
-  assert.deepEqual(saved.experiments("ws").runs![0].source, source);
-  assert.equal(saved.experiments("other").runs![0].source, undefined);
-  assert.equal(saved.experiments("ws", "test").runs![0].author, "b");
-  assert.equal(saved.experiments("ws", "test").runs![0].version, 2);
+  assert.deepEqual(saved.experiments("ws").runs[0].source, source);
+  assert.equal(saved.experiments("other").runs[0].source, undefined);
+  assert.equal(saved.experiments("ws", "test").runs[0].author, "b");
+  assert.equal(saved.experiments("ws", "test").runs[0].version, 2);
   assert(!JSON.stringify(saved.data("ws")).includes("question-only"));
 });
 
@@ -392,18 +397,18 @@ test("linking an unlinked run uses a separate optimistic version and leaves HTML
     base: 0,
   } as const;
   assert.throws(() => db.run("other", "b", link));
-  assert.equal(db.run("ws", "a", link).runs![0].linkVersion, 1);
+  assert.equal(db.run("ws", "a", link).runs[0].linkVersion, 1);
   assert(db.runCursor("ws") > before);
   assert(db.run("ws", "b", link).conflict);
-  const current = db.run("ws", "b", { ...link, base: 1, source: { ...link.source, agentId: "b" } }).runs![0];
+  const current = db.run("ws", "b", { ...link, base: 1, source: { ...link.source, agentId: "b" } }).runs[0];
   assert.equal(current.linkVersion, 2);
   assert.equal(current.source!.agentId, "b");
   assert.equal(current.version, 1);
   assert.equal(db.head("ws"), 1);
-  assert.equal(db.experiments("ws", "test").runs!.length, 1);
+  assert.equal(db.experiments("ws", "test").runs.length, 1);
   assert.throws(() => parseAction({ ...link, source: { ...link.source, seq: -1 } }));
   const dir = temp(t);
-  const token = project(db, "ws", "a", dir, { op: "project", action: "status" }).token;
+  const { token } = projectStatus(db, "ws", dir);
   project(db, "ws", "a", dir, { op: "project", action: "export", base: 1, token, history: true });
   for (const name of ["board.html", "history.jsonl"])
     assert(!readFileSync(join(dir, ".paseo-workboard", name), "utf8").includes("local-only"));

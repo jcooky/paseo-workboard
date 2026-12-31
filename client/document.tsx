@@ -4,8 +4,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRpc, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
 import { Icon, copyText } from "@getpaseo/plugin/client/ui";
 import { errorText } from "../shared/error";
-import { boardRpc } from "../shared/rpc";
-import type { Action, Result, Stamp, Signal, Draft } from "../shared/protocol";
+import { pollRpc } from "../shared/rpc";
+import type { Stamp, Signal, Draft, EditConflict, Poll } from "../shared/protocol";
+import { useCall, type Call } from "./api";
 import { Button, Field, Label, Top, grow, row, useTheme } from "./ui";
 import { JournalView, type Tab } from "./journal";
 import type { Destination } from "./details";
@@ -16,7 +17,6 @@ type Mode = "menu" | "view" | "targets" | "edit" | "history" | "project";
 const stub =
   '<main id="board" style="padding: 16px">\n  <h2>Workboard</h2>\n  <p>Customize this page for your task.</p>\n</main>';
 const empty: Signal[] = [];
-type Api = (op: Action) => Promise<Result>;
 const stamp = (value: string) => new Date(value).toLocaleString("en-US");
 function Source({ text }: { text: string }) {
   const { colors: c, fontSize } = useTheme();
@@ -52,7 +52,7 @@ function History({
   callKey,
 }: {
   callKey: string;
-  call: Api;
+  call: Call;
   back: () => void;
   head: number;
   refresh: () => Promise<void>;
@@ -71,14 +71,15 @@ function History({
     enabled: !!choice,
     queryFn: async () => {
       if (!choice) return null;
-      const isDraft = "id" in choice;
-      const orig = await call(isDraft ? { op: "read", draft: choice.id } : { op: "read", version: choice.version });
-      const diff = await call({
-        op: "diff",
-        from: isDraft ? choice.base : choice.version === head ? choice.parent : choice.version,
-        to: head,
-      });
-      return { ...orig, diff: diff.diff };
+      if ("id" in choice) {
+        const { html, changes } = await call({ op: "read", draft: choice.id });
+        const { diff } = await call({ op: "diff", from: choice.base, to: head });
+        return { html, changes, diff };
+      }
+      const { html } = await call({ op: "read", version: choice.version });
+      const from = choice.version === head ? choice.parent : choice.version;
+      const { diff } = await call({ op: "diff", from, to: head });
+      return { html, changes: undefined, diff };
     },
   });
   const restore = useMutation({
@@ -135,7 +136,7 @@ function History({
                       ? "Changes since the previous revision"
                       : "Differences from the current revision"}
                 </Label>
-                <Source text={detail.data.diff ?? ""} />
+                <Source text={detail.data.diff} />
                 <Label strong>{"id" in choice ? "Unsaved draft" : "Original HTML"}</Label>
                 {detail.data.changes ? (
                   detail.data.changes.map((change) => (
@@ -155,7 +156,7 @@ function History({
         ) : (
           <>
             {!before &&
-              list.data?.drafts?.map((d) => (
+              list.data?.drafts.map((d) => (
                 <Pressable
                   key={d.id}
                   onPress={() => select(d)}
@@ -207,7 +208,7 @@ function Project({
   refresh,
   callKey,
 }: {
-  call: Api;
+  call: Call;
   back: () => void;
   refresh: () => Promise<void>;
   callKey: string;
@@ -229,7 +230,7 @@ function Project({
         token: info.data?.token,
         history,
       });
-      if (response.conflict) throw Error(response.conflict);
+      if (response.conflict !== undefined) throw Error(response.conflict);
       await refresh();
       await info.refetch();
       return response;
@@ -323,9 +324,8 @@ export function Document({
   openAgent?: (ref: AgentRef) => void;
 }) {
   const { colors: c } = useTheme();
-  const rpc = useRpc(boardRpc);
-  const call: Api = async (action) =>
-    JSON.parse(await rpc({ workspaceId: reference.id, request: JSON.stringify(action) }));
+  const poll = useRpc(pollRpc);
+  const call = useCall(reference.id);
   const cache = useQueryClient();
   const key = ["workboard-doc", reference.key];
   const [run, inspect] = useState<string>();
@@ -369,14 +369,12 @@ export function Document({
   const [selected, note] = useState("");
   const [reason, describe] = useState("");
   const [preview, showPreview] = useState(false);
-  const [conflict, warn] = useState<Result>();
+  const [conflict, warn] = useState<EditConflict>();
   const state = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const previous = cache.getQueryData<Result>(key);
-      const current: Result = JSON.parse(
-        await rpc({ workspaceId: reference.id, request: JSON.stringify({ op: "data" }), since: previous?.cursor }),
-      );
+      const previous = cache.getQueryData<Poll>(key);
+      const current = await poll({ workspaceId: reference.id, since: previous?.cursor });
       return {
         ...current,
         data: current.data ?? previous?.data ?? empty,
@@ -481,8 +479,8 @@ export function Document({
             IDs help coordinate edits. Anyone can contribute to any region. Give each HTML element, style block and
             script its own ID to edit them together.
           </Label>
-          {!doc.data?.ids?.length && <Label>Add unique IDs and explicit closing tags to the HTML.</Label>}
-          {doc.data?.ids?.map((id) => (
+          {!doc.data?.ids.length && <Label>Add unique IDs and explicit closing tags to the HTML.</Label>}
+          {doc.data?.ids.map((id) => (
             <View key={id} style={{ ...row, flexWrap: "wrap" }}>
               <Label strong style={grow}>
                 #{id}
@@ -510,7 +508,7 @@ export function Document({
                 action={async () => {
                   try {
                     const item = await call({ op: "read", target: id, version: head });
-                    start(item.html ?? "", id, item.version);
+                    start(item.html, id, item.version);
                   } catch (e) {
                     note(errorText(e));
                   }
@@ -545,7 +543,7 @@ export function Document({
         {conflict && (
           <ScrollView style={{ maxHeight: 240 }} contentContainerStyle={{ gap: 6, padding: 8 }}>
             <Hint text={conflict.conflict + " " + conflict.advice} />
-            <Source text={conflict.diff ?? ""} />
+            <Source text={conflict.diff} />
             <Button
               text="Keep draft and open latest"
               disabled={!doc.data?.html || doc.data.version !== head || head === base}

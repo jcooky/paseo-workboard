@@ -82,7 +82,14 @@ export const ops = {
   }),
 };
 export type Name = keyof typeof ops;
-export type Action = { [K in Name]: { op: K } & z.infer<(typeof ops)[K]> }[Name];
+export type Op<K extends Name = Name> = { [P in K]: { op: P } & z.infer<(typeof ops)[P]> }[K];
+export type Action = Op;
+export const actionSchema = z.discriminatedUnion(
+  "op",
+  Object.entries(ops).map(([op, input]) => z.object({ ...input.shape, op: z.literal(op) })) as unknown as [z.ZodObject],
+) as unknown as z.ZodType<Action, Action>;
+export const parseAction = (input: unknown) => actionSchema.parse(input);
+
 // A batch edit stores its targets in one column. IDs contain neither spaces nor "#".
 export const joinTargets = (targets: string[]) => targets.join(" #");
 export const splitTargets = (target: string) => (target ? target.split(" #") : []);
@@ -122,32 +129,45 @@ export const statusLabels: Record<Run["status"], string> = {
   canceled: "Canceled",
 };
 export type Progress = z.infer<typeof ops.progress> & { author: string; at: string };
-export type Result = {
-  progress?: Progress[];
-  runs?: Run[];
-  more?: boolean;
-  runCursor?: number;
-  changes?: { target: string; html: string }[];
-  version: number;
-  html?: string;
-  author?: string;
-  at?: string;
-  ids?: string[];
-  summary?: string;
-  versions?: Stamp[];
-  drafts?: Draft[];
-  draft?: Draft;
-  diff?: string;
-  conflict?: string;
-  advice?: string;
-  cursor?: number;
-  data?: Signal[];
-  token?: string;
-  file?: boolean;
-  history?: boolean;
-  guide?: string;
+
+type Region = { target: string; html: string };
+// Every reply carries the current HTML revision.
+type Reply<T> = { version: number; conflict?: undefined } & T;
+type Conflict<T = unknown> = { version: number; conflict: string; advice: string } & T;
+
+export type BoardPage = Reply<{ html: string; at: string; author: string; ids: string[] }>;
+export type DraftPage = Reply<{ draft: Draft } & ({ html: string; changes?: undefined } | { changes: Region[]; html?: undefined })>;
+export type EditConflict = Conflict<{ draft: Draft; diff: string }>;
+export type Edited = Reply<{ summary: string; at?: string; author?: string }> | EditConflict;
+type Recorded = Reply<{ runs: Run[] }> | Conflict<{ runs: Run[] }>;
+export type ProjectStatus = Reply<{ file: boolean; history: boolean; token: string }>;
+export type ProjectSaved = Reply<{ summary: string }> | Conflict | Edited;
+export type Results = {
+  progress: Reply<{ progress: Progress[] }>;
+  read: (BoardPage | DraftPage) & { guide?: string };
+  write: Edited;
+  patch: Edited;
+  patch_many: Edited;
+  restore: Edited;
+  experiment: Recorded;
+  link: Recorded;
+  experiments: Reply<{ runs: Run[]; more: boolean }>;
+  history: Reply<{ versions: Stamp[]; drafts: Draft[] }>;
+  diff: Reply<{ diff: string }>;
+  data: Reply<{ data: Signal[] }>;
+  publish: Reply<{ data: Signal[] }> | Conflict<{ data: Signal[] }>;
+  project: ProjectStatus | ProjectSaved;
 };
-export function parseAction(input: unknown): Action {
-  const { op } = z.object({ op: z.enum(Object.keys(ops) as [Name, ...Name[]]) }).parse(input);
-  return { ...ops[op].parse(input), op } as Action;
-}
+export type Result<K extends Name = Name> = Results[K];
+// Some operations reply differently depending on their input.
+export type ResultOf<A extends Action> = A extends { op: "project" }
+  ? A extends { action: "status" }
+    ? ProjectStatus
+    : ProjectSaved
+  : A extends { op: "read" }
+    ? A extends { draft: number }
+      ? DraftPage
+      : BoardPage
+    : Results[A["op"]];
+// Unchanged channels and progress lines are left out when the cursor matches.
+export type Poll = Reply<{ cursor: number; runCursor: number; data?: Signal[]; progress?: Progress[] }>;

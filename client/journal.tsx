@@ -2,10 +2,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useAgent, useAgents, usePaseo, type AgentRef, type WorkspaceRef } from "@getpaseo/plugin/client";
-import { statusLabels, type Action, type Question, type Result, type Run, type Progress } from "../shared/protocol";
+import { statusLabels, type Question, type Run, type Progress } from "../shared/protocol";
 import { experimentAgent, matches, previewText, readJournal, stages, turns, type Journal } from "../shared/journal";
 import { errorText } from "../shared/error";
 import { locateQuestion } from "../shared/outline";
+import type { Call } from "./api";
 import { cancelJump, requestJump } from "./web";
 import { AgentName, when, ExperimentView } from "./experiment";
 import { Button, Field, Label, grow, row, useTheme } from "./ui";
@@ -13,7 +14,6 @@ import { Page } from "./frame";
 import { overview } from "../shared/summary";
 import { activities, actionName, type Feed } from "../shared/activity";
 import { ActivityLine } from "./activity";
-type Api = (op: Action) => Promise<Result>;
 type Change = (agent: string, payload: Partial<Feed>) => void;
 function queue() {
   let count = 0;
@@ -228,12 +228,12 @@ function Runs({ items, inspect, open }: { items: Run[]; inspect: (id: string) =>
     </>
   );
 }
-async function allRuns(call: Api, id?: string) {
+async function allRuns(call: Call, id?: string) {
   const records: Run[] = [];
   let before: number | undefined;
   for (;;) {
     const page = await call({ op: "experiments", id, before });
-    records.push(...(page.runs ?? []));
+    records.push(...page.runs);
     if (!page.more) return records;
     const last = records.at(-1)?.seq;
     if (!last || (before && last >= before)) throw Error("Could not locate the next page of experiments.");
@@ -258,7 +258,7 @@ export function JournalView({
   inspect: (id?: string) => void;
   tab: Tab;
   reference: WorkspaceRef;
-  call: Api;
+  call: Call;
   openAgent?: (ref: AgentRef) => void;
   runCursor?: number;
   compact: boolean;

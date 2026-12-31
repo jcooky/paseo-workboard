@@ -5,14 +5,18 @@ import { mkdirSync } from "node:fs";
 import {
   joinTargets,
   splitTargets,
-  type Action,
   type Draft,
-  type Stamp,
-  type Result,
-  type Signal,
-  type Run,
-  type Question,
+  type EditConflict,
+  type Edited,
+  type Name,
+  type Op,
+  type Poll,
   type Progress,
+  type Question,
+  type Results,
+  type Run,
+  type Signal,
+  type Stamp,
 } from "../shared/protocol.ts";
 import { compare, part, ranges, replaceParts, regions } from "./document.ts";
 
@@ -81,7 +85,7 @@ export class Store {
       .prepare("INSERT INTO revisions(ws,version,parent,base,at,author,reason,target,html) VALUES(?,?,?,?,?,?,?,?,?)")
       .run(ws, r.version, r.parent, r.base, r.at, r.author, r.reason, r.target, r.html);
   }
-  history(ws: string, before = Number.MAX_SAFE_INTEGER, limit = 20): Result {
+  history(ws: string, before = Number.MAX_SAFE_INTEGER, limit = 20): Results["history"] {
     const versions = this.db
       .prepare("SELECT " + columns + " FROM revisions WHERE ws=? AND version<? ORDER BY version DESC LIMIT ?")
       .all(ws, before, limit) as Stamp[];
@@ -90,7 +94,12 @@ export class Store {
       .all(ws) as Draft[];
     return { version: this.head(ws), versions, drafts };
   }
-  readDocument(ws: string, op: Extract<Action, { op: "read" }>): Result {
+  diff(ws: string, from: number, to?: number): Results["diff"] {
+    const a = this.read(ws, from),
+      b = this.read(ws, to);
+    return { version: b.version, diff: compare(a.html, b.html, a.version, b.version) };
+  }
+  readDocument(ws: string, op: Op<"read">): Results["read"] {
     if (op.draft) {
       const row = this.db
         .prepare("SELECT id,base,head,at,author,reason,target,cause,html FROM drafts WHERE ws=? AND id=?")
@@ -113,7 +122,7 @@ export class Store {
         .reverse(),
     };
   }
-  edit(ws: string, author: string, op: Extract<Action, { op: "write" | "patch" | "patch_many" | "restore" }>): Result {
+  edit(ws: string, author: string, op: Op<"write" | "patch" | "patch_many" | "restore">): Edited {
     return this.lock(() => {
       const latest = this.read(ws);
       const base = this.read(ws, op.base);
@@ -130,7 +139,7 @@ export class Store {
             : op.html;
       const at = new Date().toISOString();
       const reason = op.op === "restore" ? "Restore revision #" + op.version + " / " + op.reason : op.reason;
-      const conflict = (cause: string, stem = changes[0]?.target || "board"): Result => {
+      const conflict = (cause: string, stem = changes[0]?.target || "board"): EditConflict => {
         const draft = { base: base.version, head: latest.version, author, at, reason, target, cause };
         const id = this.db
           .prepare("INSERT INTO drafts(ws,base,head,at,author,reason,target,cause,html) VALUES(?,?,?,?,?,?,?,?,?)")
@@ -211,7 +220,7 @@ export class Store {
         .get(ws, ws)?.last,
     );
   }
-  experiments(ws: string, id?: string, before = Number.MAX_SAFE_INTEGER): Result {
+  experiments(ws: string, id?: string, before = Number.MAX_SAFE_INTEGER): Results["experiments"] {
     const filter = id ? "e.id=?" : "e.seq IN (SELECT max(seq) FROM experiments WHERE ws=? GROUP BY id)";
     const rows = this.db
       .prepare(
@@ -236,23 +245,24 @@ export class Store {
       .prepare("INSERT INTO experiment_links(ws,id,version,at,author,source) VALUES(?,?,?,?,?,?)")
       .run(ws, id, version, new Date().toISOString(), author, JSON.stringify(source));
   }
-  link(ws: string, author: string, op: Extract<Action, { op: "link" }>): Result {
+  link(ws: string, author: string, op: Op<"link">): Results["link"] {
     return this.lock(() => {
-      const current = this.experiments(ws, op.id).runs?.[0];
+      const current = this.experiments(ws, op.id).runs[0];
       if (!current) throw Error("Experiment not found in this workspace.");
       if ((current.linkVersion ?? 0) !== op.base)
         return {
           version: this.head(ws),
           runs: [current],
-          conflict: "The starting question changed. Check the latest link.",
+          conflict: "The starting question changed.",
+          advice: "Check the latest link and use its linkVersion as base.",
         };
       this.addLink(ws, author, op.id, op.base + 1, op.source);
-      return { version: this.head(ws), runs: this.experiments(ws, op.id).runs?.slice(0, 1) };
+      return { version: this.head(ws), runs: this.experiments(ws, op.id).runs.slice(0, 1) };
     });
   }
-  experiment(ws: string, author: string, op: Extract<Action, { op: "experiment" }>, source?: Question): Result {
+  experiment(ws: string, author: string, op: Op<"experiment">, source?: Question): Results["experiment"] {
     return this.lock(() => {
-      const previous = this.experiments(ws, op.id).runs?.[0];
+      const previous = this.experiments(ws, op.id).runs[0];
       if ((previous?.version ?? 0) !== op.base)
         return {
           version: this.head(ws),
@@ -267,7 +277,7 @@ export class Store {
         )
         .run(ws, id, op.base + 1, new Date().toISOString(), author, topic, title, stage, status, note);
       if (!previous && source) this.addLink(ws, author, id, 1, source);
-      return { version: this.head(ws), runs: this.experiments(ws, id).runs?.slice(0, 1) };
+      return { version: this.head(ws), runs: this.experiments(ws, id).runs.slice(0, 1) };
     });
   }
   // One replaceable checkpoint per visible agent. Never feed it to user scripts or Git.
@@ -277,7 +287,7 @@ export class Store {
       .all(ws);
     return rows.map(({ done, total, ...item }) => (done == null ? item : { ...item, done, total })) as Progress[];
   }
-  checkpoint(ws: string, author: string, op: Extract<Action, { op: "progress" }>): Result {
+  checkpoint(ws: string, author: string, op: Op<"progress">): Results["progress"] {
     const { phase, text, done, total } = op;
     if ((done === undefined) !== (total === undefined) || (done !== undefined && total !== undefined && done > total))
       throw Error("Supply done and total together. The completed count cannot exceed the total.");
@@ -296,7 +306,7 @@ export class Store {
   cursor(ws: string) {
     return Number(this.db.prepare("SELECT cursor AS id FROM samples WHERE ws=?").get(ws)?.id ?? 0);
   }
-  data(ws: string, channel?: string, version?: number): Result {
+  data(ws: string, channel?: string, version?: number): Results["data"] {
     if (version !== undefined && !channel) throw Error("Specify a channel to read an earlier sample.");
     const rows = channel
       ? version !== undefined
@@ -314,19 +324,24 @@ export class Store {
       data: rows.map(({ json, ws: _, ...item }) => ({ ...item, value: JSON.parse(String(json)) }) as Signal),
     };
   }
-  publish(ws: string, author: string, op: Extract<Action, { op: "publish" }>): Result {
+  // What an open board checks every few seconds. Skips unchanged content.
+  poll(ws: string, since?: number): Poll {
+    const state = { version: this.head(ws), cursor: this.cursor(ws), runCursor: this.runCursor(ws) };
+    return since === state.cursor ? state : { ...state, data: this.data(ws).data, progress: this.progress(ws) };
+  }
+  publish(ws: string, author: string, op: Op<"publish">): Results["publish"] {
     const value = JSON.parse(op.json);
     if (Buffer.byteLength(op.json) > 16384) throw Error("Channel JSON must fit within 16 KiB.");
     return this.lock(() => {
       const current = this.data(ws, op.channel);
-      const previous = current.data?.[0];
+      const previous = current.data[0];
       if ((previous?.version ?? 0) !== op.base)
         return {
           ...current,
           conflict: "This channel has already been updated.",
           advice: "Read and merge the latest value or use a separate channel.",
         };
-      if (!previous && this.data(ws).data!.length >= 32) throw Error("Each workspace supports up to 32 channels.");
+      if (!previous && this.data(ws).data.length >= 32) throw Error("Each workspace supports up to 32 channels.");
       const at = new Date().toISOString(),
         version = op.base + 1;
       this.db
@@ -336,31 +351,26 @@ export class Store {
       return { version: this.head(ws), data: [{ channel: op.channel, at, version, author, value }] };
     });
   }
-  run(ws: string, author: string, op: Exclude<Action, { op: "project" }>): Result {
-    switch (op.op) {
-      case "progress":
-        return this.checkpoint(ws, author, op);
-      case "link":
-        return this.link(ws, author, op);
-      case "experiment":
-        return this.experiment(ws, author, op);
-      case "experiments":
-        return this.experiments(ws, op.id, op.before);
-      case "history":
-        return this.history(ws, op.before, op.limit);
-      case "diff": {
-        const a = this.read(ws, op.from),
-          b = this.read(ws, op.to);
-        return { version: b.version, diff: compare(a.html, b.html, a.version, b.version) };
-      }
-      case "read":
-        return this.readDocument(ws, op);
-      case "data":
-        return this.data(ws, op.channel, op.version);
-      case "publish":
-        return this.publish(ws, author, op);
-      default:
-        return this.edit(ws, author, op);
-    }
+  run<K extends keyof typeof handlers>(ws: string, author: string, op: Op<K>): Results[K] {
+    const handle = handlers[op.op] as Handler<K>;
+    return handle(this, ws, author, op);
   }
 }
+
+type Handler<K extends Name> = (store: Store, ws: string, author: string, op: Op<K>) => Results[K];
+// Project files need a directory, so server/project.ts handles that operation.
+const handlers: { [K in Exclude<Name, "project">]: Handler<K> } = {
+  read: (store, ws, _, op) => store.readDocument(ws, op),
+  write: (store, ws, author, op) => store.edit(ws, author, op),
+  patch: (store, ws, author, op) => store.edit(ws, author, op),
+  patch_many: (store, ws, author, op) => store.edit(ws, author, op),
+  restore: (store, ws, author, op) => store.edit(ws, author, op),
+  history: (store, ws, _, op) => store.history(ws, op.before, op.limit),
+  diff: (store, ws, _, op) => store.diff(ws, op.from, op.to),
+  experiment: (store, ws, author, op) => store.experiment(ws, author, op),
+  experiments: (store, ws, _, op) => store.experiments(ws, op.id, op.before),
+  link: (store, ws, author, op) => store.link(ws, author, op),
+  progress: (store, ws, author, op) => store.checkpoint(ws, author, op),
+  data: (store, ws, _, op) => store.data(ws, op.channel, op.version),
+  publish: (store, ws, author, op) => store.publish(ws, author, op),
+};
